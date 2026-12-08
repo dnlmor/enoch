@@ -45,7 +45,8 @@ def require_ollama(base_url: str, model: str) -> None:
 
 @pytest.fixture(scope="module")
 def setup():
-    base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+    # Not OLLAMA_BASE_URL: conftest points that at a closed port for unit tests.
+    base_url = os.environ["ENOCH_REAL_OLLAMA_BASE_URL"]
     model = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
     require_ollama(base_url, model)
     embedder = SentenceTransformerEmbedder("BAAI/bge-small-en-v1.5")
