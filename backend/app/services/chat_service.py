@@ -1,0 +1,116 @@
+"""Question -> retrieval -> grounded generation -> validated, cited answer."""
+
+import logging
+import time
+from dataclasses import dataclass
+from uuid import UUID
+
+from app.db.documents import DocumentRepository
+from app.generation.citations import validate_answer
+from app.generation.llm_client import ChatModel, GenerationOptions
+from app.generation.prompts import ABSTENTION_MESSAGE, Source, build_messages, select_sources
+from app.ingestion.embedder import Embedder
+from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
+
+logger = logging.getLogger(__name__)
+
+# Room for the system prompt, the question and formatting around the sources.
+PROMPT_OVERHEAD_TOKENS = 450
+# The LLM's tokenizer differs from the embedding tokenizer; keep a safety margin.
+TOKENIZER_SAFETY_FACTOR = 1.25
+
+
+@dataclass(frozen=True)
+class ChatResult:
+    answer: str
+    abstained: bool
+    abstention_reason: str | None
+    citations: list[Source]
+    sources_in_prompt: int
+    retrieval: RetrievalResult
+    model: str
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    timings_ms: dict[str, float]
+
+
+def context_budget(options: GenerationOptions, question_tokens: int) -> int:
+    available = options.num_ctx - options.num_predict - PROMPT_OVERHEAD_TOKENS - question_tokens
+    return max(0, int(available / TOKENIZER_SAFETY_FACTOR))
+
+
+def answer_question(
+    *,
+    repository: DocumentRepository,
+    embedder: Embedder,
+    llm: ChatModel,
+    owner_id: UUID,
+    document_ids: list[UUID],
+    question: str,
+    retrieval_settings: RetrievalSettings,
+    options: GenerationOptions,
+    log_model_output: bool = False,
+) -> ChatResult:
+    started = time.perf_counter()
+    retrieval = retrieve(
+        repository=repository,
+        embedder=embedder,
+        owner_id=owner_id,
+        document_ids=document_ids,
+        question=question,
+        settings=retrieval_settings,
+    )
+    t_retrieved = time.perf_counter()
+    hits = [r.hit for r in retrieval.results]
+
+    budget = context_budget(options, embedder.count_tokens(question))
+    sources = select_sources(hits, embedder.count_tokens, budget)
+
+    def result(answer, abstained, reason, cited, prompt_tokens=None, completion_tokens=None):
+        done = time.perf_counter()
+        return ChatResult(
+            answer=answer,
+            abstained=abstained,
+            abstention_reason=reason,
+            citations=cited,
+            sources_in_prompt=len(sources),
+            retrieval=retrieval,
+            model=llm.model_name,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            timings_ms={
+                "retrieval": (t_retrieved - started) * 1000,
+                "generation": (done - t_retrieved) * 1000,
+                "total": (done - started) * 1000,
+            },
+        )
+
+    if not sources:
+        # Nothing relevant (or nothing fits): no LLM call, no chance to make things up.
+        logger.info("Abstained before generation: no usable sources")
+        return result(ABSTENTION_MESSAGE, True, "no_relevant_sources", [])
+
+    response = llm.chat(build_messages(question, sources), options)
+    validated = validate_answer(response.text, sources)
+
+    if validated.abstained and validated.reason != "model_abstained":
+        _log_rejection(validated.reason, sources, response.text, log_model_output)
+
+    return result(
+        validated.text,
+        validated.abstained,
+        validated.reason,
+        validated.cited,
+        response.prompt_tokens,
+        response.completion_tokens,
+    )
+
+
+def _log_rejection(
+    reason: str | None, sources: list[Source], raw: str, include_output: bool
+) -> None:
+    retrieved = ", ".join(f"{s.source_id}={s.hit.chunk_id}@{s.hit.distance:.3f}" for s in sources)
+    logger.warning("Answer withheld (%s). Sources: %s", reason, retrieved)
+    if include_output:
+        # Development aid only: model output can quote document text.
+        logger.warning("Raw model output for withheld answer: %r", raw[:2000])

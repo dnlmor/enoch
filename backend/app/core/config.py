@@ -11,6 +11,7 @@ from uuid import UUID
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.generation.options import GenerationOptions
 from app.ingestion.chunker import ChunkingConfig
 from app.retrieval.settings import RetrievalSettings
 
@@ -52,6 +53,13 @@ class Settings(BaseSettings):
     chunk_max_tokens: int = Field(default=510, gt=0, le=510)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b-instruct"
+    ollama_temperature: float = Field(default=0.1, ge=0, le=2)
+    ollama_num_ctx: int = Field(default=4096, ge=1024, le=131072)
+    ollama_num_predict: int = Field(default=512, ge=32, le=4096)
+    ollama_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    # Log raw model output when an answer is withheld (development aid; it can
+    # quote document text, so keep it off for any shared or public deployment).
+    log_withheld_model_output: bool = True
 
     # Retrieval (tuned in Milestone 7).
     retrieval_top_k: int = Field(default=5, ge=1, le=20)
@@ -88,6 +96,14 @@ class Settings(BaseSettings):
             overlap_threshold=self.retrieval_overlap_threshold,
             max_distance=self.retrieval_max_distance,
             max_documents=self.max_documents_per_query,
+        )
+
+    @property
+    def generation(self) -> GenerationOptions:
+        return GenerationOptions(
+            temperature=self.ollama_temperature,
+            num_ctx=self.ollama_num_ctx,
+            num_predict=self.ollama_num_predict,
         )
 
     @property

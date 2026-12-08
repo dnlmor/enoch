@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 
 from app.core.config import Settings, get_settings
 from app.db.documents import DocumentRepository, PostgresDocumentRepository
+from app.generation.llm_client import ChatModel
 from app.ingestion.embedder import Embedder
 from app.storage.base import FileStorage
 
@@ -28,8 +29,13 @@ def get_embedder(request: Request) -> Embedder:
     return request.app.state.embedder
 
 
+def get_llm(request: Request) -> ChatModel:
+    return request.app.state.llm
+
+
 OwnerId = Annotated[UUID, Depends(get_owner_id)]
 Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+LLM = Annotated[ChatModel, Depends(get_llm)]
 AppSettings = Annotated[Settings, Depends(get_settings)]

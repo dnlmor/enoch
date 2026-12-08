@@ -79,6 +79,12 @@ class StorageDeletionError(AppError):
     message = "The file could not be deleted right now. Nothing was removed; please try again."
 
 
+class LLMUnavailableAPIError(AppError):
+    status_code = 503
+    code = "llm_unavailable"
+    message = "The language model is not available. Is Ollama running?"
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

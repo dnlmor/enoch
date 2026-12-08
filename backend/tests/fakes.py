@@ -211,3 +211,23 @@ class FailingDeleteStorage(InMemoryStorage):
         if self.fail_deletes:
             raise OSError("disk unavailable")
         super().delete(key)
+
+
+class FakeLLM:
+    """Scripted chat model. `reply` is a string or a function of the messages."""
+
+    model_name = "fake-llm"
+
+    def __init__(self, reply="", error: Exception | None = None) -> None:
+        self.reply = reply
+        self.error = error
+        self.calls: list[list[dict[str, str]]] = []
+
+    def chat(self, messages, options):
+        from app.generation.llm_client import LLMResponse  # noqa: PLC0415
+
+        self.calls.append(messages)
+        if self.error:
+            raise self.error
+        text = self.reply(messages) if callable(self.reply) else self.reply
+        return LLMResponse(text=text, prompt_tokens=100, completion_tokens=20, duration_ms=5.0)

@@ -42,4 +42,5 @@ testpaths = ["tests"]
 markers = [
     "integration: needs a real Postgres (set TEST_DATABASE_URL); skipped otherwise",
     "model: loads the real embedding model (set ENOCH_RUN_MODEL_TESTS=1); skipped otherwise",
+    "llm: calls the real Ollama model (set ENOCH_RUN_LLM_TESTS=1); skipped otherwise",
 ]

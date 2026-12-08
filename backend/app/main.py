@@ -8,12 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api.routes import documents, health, search
+from app.api.routes import chat, documents, health, search
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.db.documents import PostgresDocumentRepository
 from app.db.pool import create_pool
+from app.generation.llm_client import OllamaClient
 from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.storage.local import LocalFileStorage
 
@@ -42,6 +43,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.embedding_model, batch_size=settings.embedding_batch_size
     )
     app.state.embedder = embedder
+    llm = OllamaClient(
+        settings.ollama_base_url,
+        settings.ollama_model,
+        timeout_seconds=settings.ollama_timeout_seconds,
+    )
+    app.state.llm = llm
     if settings.embedding_warmup:
         # Background thread: the API accepts requests immediately; a question
         # that arrives during warm-up simply waits for the same model load.
@@ -55,6 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        llm.close()
         pool.close()
 
 
@@ -95,6 +103,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(documents.router, prefix=settings.api_prefix)
+    app.include_router(chat.router, prefix=settings.api_prefix)
     if settings.enable_debug_endpoints:
         app.include_router(search.router, prefix=settings.api_prefix)
     return app
