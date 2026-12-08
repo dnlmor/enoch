@@ -3,10 +3,10 @@
 import logging
 from uuid import UUID
 
-from app.core.errors import DuplicateDocumentError
+from app.core.errors import DuplicateDocumentError, NotFoundError, StorageDeletionError
 from app.db.documents import DocumentRecord, DocumentRepository
 from app.ingestion.validation import sanitize_filename, validate_pdf
-from app.storage.base import FileStorage, new_storage_key
+from app.storage.base import FileStorage, key_belongs_to, new_storage_key
 
 logger = logging.getLogger(__name__)
 
@@ -56,3 +56,32 @@ def upload_document(
 
     logger.info("Document %s uploaded (%d pages)", document.id, validated.page_count)
     return document
+
+
+def delete_document(
+    *, repository: DocumentRepository, storage: FileStorage, owner_id: UUID, document_id: UUID
+) -> None:
+    """Owner-checked, retryable deletion.
+
+    A file delete and a database delete cannot share one transaction, so the
+    order makes any failure safe to retry:
+      1. delete the stored PDF (idempotent: a missing file is fine);
+      2. delete the database row; pages and chunks go with it (ON DELETE CASCADE).
+    If step 1 fails, nothing has changed. If step 2 fails, the row remains and a
+    retry completes the deletion. A stored file is never left without its row.
+    """
+    document = repository.get(owner_id, document_id)
+    if document is None:
+        raise NotFoundError()
+    if not key_belongs_to(document.storage_key, owner_id):  # defence in depth
+        logger.error("Storage key of document %s does not match its owner", document_id)
+        raise NotFoundError()
+
+    try:
+        storage.delete(document.storage_key)
+    except Exception as exc:
+        logger.warning("Deleting file of document %s failed: %s", document_id, type(exc).__name__)
+        raise StorageDeletionError() from exc
+
+    repository.delete(owner_id, document_id)
+    logger.info("Document %s deleted", document_id)

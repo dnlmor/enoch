@@ -14,6 +14,12 @@ def configure_connection(conn: Connection) -> None:
     # pgvector lives in the "extensions" schema on Supabase; make its type and
     # operators (e.g. <=>) resolvable without schema-qualifying every query.
     conn.execute("set search_path to public, extensions")
+    # pgvector >= 0.8: when filters (owner, selected documents) remove many HNSW
+    # candidates, keep scanning instead of returning fewer than LIMIT rows.
+    row = conn.execute("select extversion from pg_extension where extname = 'vector'").fetchone()
+    version = row["extversion"] if isinstance(row, dict) else (row[0] if row else None)
+    if version and tuple(int(x) for x in version.split(".")[:2]) >= (0, 8):
+        conn.execute("set hnsw.iterative_scan = relaxed_order")
     conn.commit()
 
 

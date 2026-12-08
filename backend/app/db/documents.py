@@ -38,6 +38,17 @@ _SELECT = sql.SQL("select {columns} from documents ").format(columns=_COLUMNS)
 
 
 @dataclass(frozen=True)
+class ChunkHit:
+    chunk_id: UUID
+    document_id: UUID
+    filename: str
+    chunk_index: int
+    page_numbers: list[int]
+    text: str
+    distance: float  # cosine distance: 0 = identical direction, lower is better
+
+
+@dataclass(frozen=True)
 class DocumentRecord:
     id: UUID
     owner_id: UUID
@@ -97,6 +108,16 @@ class DocumentRepository(Protocol):
     def get_pages(self, owner_id: UUID, document_id: UUID) -> list[PageText]: ...
 
     def get_chunks(self, owner_id: UUID, document_id: UUID) -> list[Chunk]: ...
+
+    def statuses(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]: ...
+
+    def search_chunks(
+        self,
+        owner_id: UUID,
+        document_ids: list[UUID],
+        query_embedding: list[float],
+        limit: int,
+    ) -> list[ChunkHit]: ...
 
     def delete(self, owner_id: UUID, document_id: UUID) -> bool: ...
 
@@ -243,6 +264,57 @@ class PostgresDocumentRepository:
             Chunk(r["chunk_index"], r["text"], list(r["page_numbers"]), r["token_count"])
             for r in rows
         ]
+
+    def statuses(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]:
+        """Status of each requested document the owner actually owns (others are absent)."""
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                "select id, status from documents where owner_id = %s and id = any(%s)",
+                (owner_id, document_ids),
+            ).fetchall()
+        return {r["id"]: r["status"] for r in rows}
+
+    def search_chunks(
+        self,
+        owner_id: UUID,
+        document_ids: list[UUID],
+        query_embedding: list[float],
+        limit: int,
+    ) -> list[ChunkHit]:
+        if not document_ids:  # never let an empty selection mean "everything"
+            return []
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                """select c.id, c.document_id, d.filename, c.chunk_index, c.page_numbers, c.text,
+                          c.embedding <=> %(q)s::extensions.vector as distance
+                   from chunks c
+                   join documents d on d.id = c.document_id and d.owner_id = c.owner_id
+                   where c.owner_id = %(owner)s
+                     and c.document_id = any(%(docs)s)
+                     and d.status = 'ready'
+                   order by distance
+                   limit %(limit)s""",
+                {
+                    "q": _vector_literal(query_embedding),
+                    "owner": owner_id,
+                    "docs": document_ids,
+                    "limit": limit,
+                },
+            ).fetchall()
+        hits = [
+            ChunkHit(
+                chunk_id=r["id"],
+                document_id=r["document_id"],
+                filename=r["filename"],
+                chunk_index=r["chunk_index"],
+                page_numbers=list(r["page_numbers"]),
+                text=r["text"],
+                distance=float(r["distance"]),
+            )
+            for r in rows
+        ]
+        # Iterative HNSW scans may return rows slightly out of order.
+        return sorted(hits, key=lambda h: h.distance)
 
     def delete(self, owner_id: UUID, document_id: UUID) -> bool:
         """Deletes the row; pages (and later chunks) go with it via ON DELETE CASCADE."""

@@ -6,6 +6,7 @@ needs it, so importing the app (and running unit tests) never loads PyTorch.
 
 import logging
 import threading
+import time
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,12 @@ BGE_QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages
 class Embedder(Protocol):
     model_name: str
     dimension: int
+
+    def warm_up(self) -> None:
+        """Load the model and run one tiny query so later calls are fast."""
+        started = time.perf_counter()
+        self.embed_query("warm-up")
+        logger.info("Embedding model warm (%.1f s)", time.perf_counter() - started)
 
     def count_tokens(self, text: str) -> int: ...
 
@@ -55,6 +62,12 @@ class SentenceTransformerEmbedder:
                 logger.info("Loaded embedding model %s on %s", self.model_name, device)
                 self._model = model
         return self._model
+
+    def warm_up(self) -> None:
+        """Load the model and run one tiny query so later calls are fast."""
+        started = time.perf_counter()
+        self.embed_query("warm-up")
+        logger.info("Embedding model warm (%.1f s)", time.perf_counter() - started)
 
     def count_tokens(self, text: str) -> int:
         tokenizer = self._load().tokenizer

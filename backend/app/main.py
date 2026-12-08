@@ -1,4 +1,5 @@
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -7,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api.routes import documents, health
+from app.api.routes import documents, health, search
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -22,6 +23,13 @@ logger = logging.getLogger(__name__)
 _MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 
+def _warm_up(embedder: SentenceTransformerEmbedder) -> None:
+    try:
+        embedder.warm_up()
+    except Exception as exc:  # noqa: BLE001 — warm-up is an optimisation, never fatal
+        logger.warning("Embedding warm-up failed: %s", type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -30,9 +38,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.db_pool = pool
     app.state.storage = LocalFileStorage(settings.upload_dir)
     # Loads lazily on the first document, so startup stays fast.
-    app.state.embedder = SentenceTransformerEmbedder(
+    embedder = SentenceTransformerEmbedder(
         settings.embedding_model, batch_size=settings.embedding_batch_size
     )
+    app.state.embedder = embedder
+    if settings.embedding_warmup:
+        # Background thread: the API accepts requests immediately; a question
+        # that arrives during warm-up simply waits for the same model load.
+        threading.Thread(target=_warm_up, args=(embedder,), daemon=True).start()
     try:
         interrupted = PostgresDocumentRepository(pool).fail_interrupted()
         if interrupted:
@@ -82,6 +95,8 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(documents.router, prefix=settings.api_prefix)
+    if settings.enable_debug_endpoints:
+        app.include_router(search.router, prefix=settings.api_prefix)
     return app
 
 

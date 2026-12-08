@@ -1,11 +1,11 @@
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Response, UploadFile, status
 
 from app.api.dependencies import AppSettings, EmbedderDep, OwnerId, Repository, Storage
 from app.core.errors import FileTooLargeError, NotFoundError
 from app.schemas.documents import DocumentList, DocumentOut
-from app.services.document_service import upload_document
+from app.services.document_service import delete_document, upload_document
 from app.services.ingestion_service import process_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -61,3 +61,14 @@ def get_document(document_id: UUID, owner_id: OwnerId, repository: Repository) -
         # Same answer whether it doesn't exist or belongs to someone else.
         raise NotFoundError()
     return DocumentOut.from_record(document)
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete(
+    document_id: UUID, owner_id: OwnerId, repository: Repository, storage: Storage
+) -> Response:
+    """Deletes the PDF, its metadata, pages and chunks. Safe to retry."""
+    delete_document(
+        repository=repository, storage=storage, owner_id=owner_id, document_id=document_id
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

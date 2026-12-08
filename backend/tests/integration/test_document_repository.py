@@ -192,3 +192,30 @@ def test_stored_vectors_support_cosine_search(repo, pool):
         ).fetchone()
     assert top["text"] == "beta"
     assert top["distance"] < 1e-6
+
+
+def test_search_filters_by_owner_selection_and_readiness(repo, pool):
+    owner, other = uuid4(), uuid4()
+    a = new_doc(repo, owner, sha="7" * 64)
+    b = new_doc(repo, owner, sha="6" * 64)
+    foreign = new_doc(repo, other, sha="5" * 64)
+    pending = new_doc(repo, owner, sha="4" * 64)
+    ready(repo, owner, a.id, [PageText(1, "alpha")], [Chunk(0, "alpha", [1], 1)])
+    ready(repo, owner, b.id, [PageText(1, "beta")], [Chunk(0, "beta", [1], 1)])
+    ready(repo, other, foreign.id, [PageText(1, "beta")], [Chunk(0, "beta", [1], 1)])
+    q = EMBEDDER.embed_query("beta")
+
+    only_a = repo.search_chunks(owner, [a.id], q, limit=10)
+    both = repo.search_chunks(owner, [a.id, b.id], q, limit=10)
+    stolen = repo.search_chunks(owner, [foreign.id], q, limit=10)
+
+    assert [h.text for h in only_a] == ["alpha"]
+    assert [h.text for h in both] == ["beta", "alpha"]  # closest first
+    assert both[0].distance <= both[1].distance and both[0].filename == "r.pdf"
+    assert stolen == []
+    assert repo.search_chunks(owner, [], q, limit=10) == []
+    assert repo.search_chunks(owner, [pending.id], q, limit=10) == []
+    assert repo.statuses(owner, [a.id, foreign.id, pending.id]) == {
+        a.id: "ready",
+        pending.id: "uploaded",
+    }

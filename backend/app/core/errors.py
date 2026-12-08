@@ -5,8 +5,13 @@ Every API error response has the same shape:
 Internal details (stack traces, SQL, paths) are logged, never returned.
 """
 
+import logging
+
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -56,7 +61,43 @@ class DuplicateDocumentError(AppError):
     message = "This file has already been uploaded."
 
 
+class NoDocumentsSelectedError(AppError):
+    status_code = 422
+    code = "no_documents_selected"
+    message = "Select at least one document to search."
+
+
+class DocumentNotReadyError(AppError):
+    status_code = 409
+    code = "document_not_ready"
+    message = "Some selected documents are still processing or failed to process."
+
+
+class StorageDeletionError(AppError):
+    status_code = 503
+    code = "storage_unavailable"
+    message = "The file could not be deleted right now. Nothing was removed; please try again."
+
+
 def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Same envelope as every other error; field locations help the frontend.
+        fields = [
+            {"field": ".".join(str(p) for p in e["loc"][1:]), "problem": e["msg"]}
+            for e in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": "Some fields in the request are invalid.",
+                    "details": {"fields": fields},
+                }
+            },
+        )
+
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
         body: dict[str, object] = {"code": exc.code, "message": exc.message}

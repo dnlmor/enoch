@@ -12,6 +12,7 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.ingestion.chunker import ChunkingConfig
+from app.retrieval.settings import RetrievalSettings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_batch_size: int = Field(default=32, gt=0, le=256)
+    # Load the model in the background at startup so the first question isn't slow.
+    embedding_warmup: bool = True
 
     # Chunking, in embedding-model tokens (tuned in Milestone 7).
     chunk_target_tokens: int = Field(default=350, gt=0)
@@ -49,6 +52,17 @@ class Settings(BaseSettings):
     chunk_max_tokens: int = Field(default=510, gt=0, le=510)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b-instruct"
+
+    # Retrieval (tuned in Milestone 7).
+    retrieval_top_k: int = Field(default=5, ge=1, le=20)
+    # Fetch more candidates than top_k so overlap removal can refill the list.
+    retrieval_candidate_multiplier: int = Field(default=4, ge=1, le=20)
+    # Same-document chunks sharing at least this share of their word sequences are redundant.
+    retrieval_overlap_threshold: float = Field(default=0.5, gt=0, le=1)
+    # Optional cut-off: drop results with a larger cosine distance (lower = closer).
+    retrieval_max_distance: float | None = Field(default=None, gt=0, le=2)
+    max_documents_per_query: int = Field(default=50, ge=1, le=500)
+    enable_debug_endpoints: bool = True
 
     health_check_timeout_seconds: float = 3.0
     log_level: str = "INFO"
@@ -65,6 +79,16 @@ class Settings(BaseSettings):
     def _check_chunking(self) -> Settings:
         self.chunking  # raises ValueError on an inconsistent combination  # noqa: B018
         return self
+
+    @property
+    def retrieval(self) -> RetrievalSettings:
+        return RetrievalSettings(
+            top_k=self.retrieval_top_k,
+            candidate_multiplier=self.retrieval_candidate_multiplier,
+            overlap_threshold=self.retrieval_overlap_threshold,
+            max_distance=self.retrieval_max_distance,
+            max_documents=self.max_documents_per_query,
+        )
 
     @property
     def max_upload_bytes(self) -> int:

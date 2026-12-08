@@ -1,0 +1,187 @@
+from uuid import uuid4
+
+import pytest
+
+from app.core.errors import DocumentNotReadyError, NoDocumentsSelectedError, NotFoundError
+from app.db.documents import ChunkHit
+from app.ingestion.chunker import Chunk
+from app.ingestion.pdf_parser import PageText
+from app.retrieval.retriever import RetrievalSettings, remove_redundant, retrieve
+from tests.fakes import InMemoryDocumentRepository, KeywordEmbedder
+
+SETTINGS = RetrievalSettings(top_k=3, candidate_multiplier=4, overlap_threshold=0.5)
+EMBEDDER = KeywordEmbedder()
+
+PASSAGES = [
+    "Supervised learning trains models on labelled examples with known answers.",
+    "Photosynthesis converts sunlight into chemical energy inside plant leaves.",
+    "The invoice payment deadline is thirty days after delivery of goods.",
+    "Gradient descent minimises the loss function by following negative gradients.",
+]
+
+
+def ready_document(repo, owner, passages=PASSAGES, filename="notes.pdf"):
+    doc = repo.create(
+        owner_id=owner,
+        filename=filename,
+        storage_key=f"{owner}/{uuid4()}.pdf",
+        sha256=uuid4().hex * 2,
+        size_bytes=1,
+        page_count=len(passages),
+    )
+    chunks = [Chunk(i, text, [i + 1], len(text.split())) for i, text in enumerate(passages)]
+    repo.mark_ready(
+        owner,
+        doc.id,
+        pages=[PageText(i + 1, t) for i, t in enumerate(passages)],
+        chunks=chunks,
+        embeddings=EMBEDDER.embed_documents(passages),
+        embedding_model=EMBEDDER.model_name,
+        title=None,
+        author=None,
+    )
+    return doc
+
+
+def search(repo, owner, doc_ids, question, settings=SETTINGS):
+    return retrieve(
+        repository=repo,
+        embedder=EMBEDDER,
+        owner_id=owner,
+        document_ids=doc_ids,
+        question=question,
+        settings=settings,
+    )
+
+
+@pytest.fixture
+def repo():
+    return InMemoryDocumentRepository()
+
+
+def test_relevant_chunk_ranks_first_with_page_and_metadata(repo):
+    owner = uuid4()
+    doc = ready_document(repo, owner)
+
+    result = search(repo, owner, [doc.id], "How does photosynthesis turn sunlight into energy?")
+
+    top = result.results[0]
+    assert top.rank == 1
+    assert "Photosynthesis" in top.hit.text
+    assert top.hit.page_numbers == [2]
+    assert top.hit.filename == "notes.pdf"
+    assert 0 <= top.hit.distance < 1 and top.similarity == pytest.approx(1 - top.hit.distance)
+    assert [r.rank for r in result.results] == [1, 2, 3]
+    assert result.embedding_model == "keyword-embedder"
+    assert result.candidates_considered == 4
+
+
+def test_empty_selection_is_rejected_not_treated_as_everything(repo):
+    owner = uuid4()
+    ready_document(repo, owner)
+    with pytest.raises(NoDocumentsSelectedError):
+        search(repo, owner, [], "photosynthesis")
+
+
+def test_documents_of_another_owner_are_rejected(repo):
+    owner, intruder = uuid4(), uuid4()
+    doc = ready_document(repo, owner)
+    with pytest.raises(NotFoundError):
+        search(repo, intruder, [doc.id], "photosynthesis")
+
+
+def test_mixing_own_and_foreign_documents_is_rejected(repo):
+    owner = uuid4()
+    mine = ready_document(repo, owner)
+    theirs = ready_document(repo, uuid4())
+    with pytest.raises(NotFoundError):
+        search(repo, owner, [mine.id, theirs.id], "photosynthesis")
+
+
+def test_unselected_documents_never_appear(repo):
+    owner = uuid4()
+    selected = ready_document(repo, owner, PASSAGES[:2], "a.pdf")
+    ready_document(repo, owner, PASSAGES[2:], "b.pdf")
+
+    result = search(repo, owner, [selected.id], "invoice payment deadline")
+
+    assert {r.hit.document_id for r in result.results} == {selected.id}
+
+
+def test_documents_still_processing_cannot_be_searched(repo):
+    owner = uuid4()
+    doc = repo.create(
+        owner_id=owner,
+        filename="x.pdf",
+        storage_key=f"{owner}/{uuid4()}.pdf",
+        sha256="1" * 64,
+        size_bytes=1,
+        page_count=1,
+    )
+    with pytest.raises(DocumentNotReadyError):
+        search(repo, owner, [doc.id], "anything")
+
+
+def test_distance_cut_off_can_return_no_results(repo):
+    owner = uuid4()
+    doc = ready_document(repo, owner)
+    strict = RetrievalSettings(top_k=3, max_distance=0.05)
+
+    result = search(repo, owner, [doc.id], "medieval castle architecture", strict)
+
+    assert result.results == []
+    assert result.removed_by_distance == result.candidates_considered == 4
+
+
+def test_query_embedding_has_model_dimension(repo):
+    assert len(EMBEDDER.embed_query("question")) == 384
+
+
+def test_duplicate_selection_ids_are_searched_once(repo):
+    owner = uuid4()
+    doc = ready_document(repo, owner)
+    result = search(repo, owner, [doc.id, doc.id], "photosynthesis sunlight")
+    assert len({r.hit.text for r in result.results}) == len(result.results)
+
+
+# --- overlap removal ------------------------------------------------------------
+
+DOC_A, DOC_B = uuid4(), uuid4()
+
+
+def hit(text, doc=DOC_A, distance=0.1, pages=(1,)):
+    return ChunkHit(uuid4(), doc, "f.pdf", 0, list(pages), text, distance)
+
+
+BASE = " ".join(f"word{i}" for i in range(100))
+
+
+def test_highly_redundant_same_document_chunk_is_removed_and_slot_refilled():
+    near_copy = BASE + " extra tail words here"
+    other = "completely different content about another topic entirely here"
+    hits = [hit(BASE, distance=0.1), hit(near_copy, distance=0.2), hit(other, distance=0.3)]
+
+    kept, removed = remove_redundant(hits, limit=2, threshold=0.5)
+
+    assert [h.text for h in kept] == [BASE, other]  # refilled from a lower rank
+    assert removed == 1
+
+
+def test_normal_neighbour_overlap_is_kept():
+    words = BASE.split()
+    first = " ".join(words[:80])
+    second = " ".join(words[65:])  # ~15 shared words, like a 60-token chunk overlap
+    kept, removed = remove_redundant([hit(first), hit(second, distance=0.2)], 5, 0.5)
+    assert len(kept) == 2 and removed == 0
+
+
+def test_same_text_in_different_documents_is_kept():
+    kept, removed = remove_redundant([hit(BASE, DOC_A), hit(BASE, DOC_B, 0.2)], 5, 0.5)
+    assert len(kept) == 2 and removed == 0
+
+
+def test_sharing_a_page_is_not_redundancy():
+    a = hit("Definitions of supervised learning and labelled data.", pages=(4,))
+    b = hit("A worked example computing gradient descent updates.", distance=0.2, pages=(4,))
+    kept, _ = remove_redundant([a, b], 5, 0.5)
+    assert len(kept) == 2

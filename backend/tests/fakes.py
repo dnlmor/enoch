@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from app.db.documents import DocumentRecord
+from app.db.documents import ChunkHit, DocumentRecord
 from app.ingestion.pdf_parser import PageText
 from app.storage.base import StorageObjectNotFoundError, validate_storage_key
 
@@ -113,11 +113,40 @@ class InMemoryDocumentRepository:
     def get_chunks(self, owner_id, document_id):
         return self.chunks.get(document_id, []) if self._owned(owner_id, document_id) else []
 
+    def statuses(self, owner_id, document_ids):
+        return {d: self.docs[d].status for d in document_ids if self._owned(owner_id, d)}
+
+    def search_chunks(self, owner_id, document_ids, query_embedding, limit):
+        if not document_ids:
+            return []
+        hits = []
+        for doc_id in document_ids:
+            doc = self._owned(owner_id, doc_id)
+            if not doc or doc.status != "ready":
+                continue
+            for chunk, vector in zip(self.chunks[doc_id], self.embeddings[doc_id], strict=True):
+                distance = 1.0 - sum(a * b for a, b in zip(query_embedding, vector, strict=True))
+                hits.append(
+                    ChunkHit(
+                        chunk_id=uuid4(),
+                        document_id=doc_id,
+                        filename=doc.filename,
+                        chunk_index=chunk.chunk_index,
+                        page_numbers=chunk.page_numbers,
+                        text=chunk.text,
+                        distance=distance,
+                    )
+                )
+        return sorted(hits, key=lambda h: h.distance)[:limit]
+
     def delete(self, owner_id, document_id):
         if not self._owned(owner_id, document_id):
             return False
         del self.docs[document_id]
+        # Mirrors ON DELETE CASCADE in the real schema.
         self.pages.pop(document_id, None)
+        self.chunks.pop(document_id, None)
+        self.embeddings.pop(document_id, None)
         return True
 
     def fail_interrupted(self):
@@ -155,3 +184,30 @@ class FakeEmbedder:
 
     def embed_query(self, text: str) -> list[float]:
         return self._vector(text)
+
+
+class KeywordEmbedder(FakeEmbedder):
+    """Bag-of-words vectors: texts sharing words are close. Gives meaningful,
+    deterministic rankings in unit tests without loading a model."""
+
+    model_name = "keyword-embedder"
+
+    def _vector(self, text: str) -> list[float]:
+        raw = [0.0] * self.dimension
+        for word in text.lower().split():
+            word = word.strip(".,;:!?()\"'")
+            if len(word) > 3:  # ignore short function words
+                raw[int(hashlib.sha256(word.encode()).hexdigest(), 16) % self.dimension] += 1.0
+        norm = math.sqrt(sum(v * v for v in raw)) or 1.0
+        return [v / norm for v in raw]
+
+
+class FailingDeleteStorage(InMemoryStorage):
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_deletes = True
+
+    def delete(self, key: str) -> None:
+        if self.fail_deletes:
+            raise OSError("disk unavailable")
+        super().delete(key)
