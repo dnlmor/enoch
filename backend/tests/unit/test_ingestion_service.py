@@ -2,9 +2,10 @@ from uuid import uuid4
 
 import pytest
 
+from app.ingestion.chunker import ChunkingConfig
 from app.services.ingestion_service import process_document
 from app.storage.base import new_storage_key
-from tests.fakes import InMemoryDocumentRepository, InMemoryStorage
+from tests.fakes import FakeEmbedder, InMemoryDocumentRepository, InMemoryStorage
 from tests.fixtures.pdf_factory import make_pdf
 
 
@@ -26,8 +27,18 @@ def add_document(repo, storage, owner, data):
     )
 
 
-def run(repo, storage, owner, doc):
-    process_document(repository=repo, storage=storage, owner_id=owner, document_id=doc.id)
+CHUNKING = ChunkingConfig(target_tokens=20, overlap_tokens=5, max_tokens=30, min_tokens=3)
+
+
+def run(repo, storage, owner, doc, embedder=None):
+    process_document(
+        repository=repo,
+        storage=storage,
+        embedder=embedder or FakeEmbedder(),
+        chunking=CHUNKING,
+        owner_id=owner,
+        document_id=doc.id,
+    )
     return repo.get(owner, doc.id)
 
 
@@ -76,6 +87,39 @@ def test_another_owner_cannot_trigger_processing(env):
     repo, storage, owner = env
     doc = add_document(repo, storage, owner, make_pdf(["text here please"]))
 
-    process_document(repository=repo, storage=storage, owner_id=uuid4(), document_id=doc.id)
+    process_document(
+        repository=repo,
+        storage=storage,
+        embedder=FakeEmbedder(),
+        chunking=CHUNKING,
+        owner_id=uuid4(),
+        document_id=doc.id,
+    )
 
     assert repo.get(owner, doc.id).status == "uploaded"
+
+
+def test_ready_document_has_embedded_chunks_with_pages(env):
+    repo, storage, owner = env
+    page_one = "Enoch reads documents. " * 6
+    page_two = "It answers with citations. " * 6
+    doc = add_document(repo, storage, owner, make_pdf([page_one, page_two]))
+
+    result = run(repo, storage, owner, doc)
+
+    chunks = repo.get_chunks(owner, doc.id)
+    assert result.chunk_count == len(chunks) >= 2
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+    assert {p for c in chunks for p in c.page_numbers} == {1, 2}
+    assert all(c.token_count <= CHUNKING.max_tokens for c in chunks)
+    assert all(len(v) == 384 for v in repo.embeddings[doc.id])
+
+
+def test_embedding_failure_fails_the_document(env):
+    repo, storage, owner = env
+    doc = add_document(repo, storage, owner, make_pdf(["Some readable text for the test."]))
+
+    result = run(repo, storage, owner, doc, embedder=FakeEmbedder(fail=True))
+
+    assert (result.status, result.error_code) == ("failed", "embedding_error")
+    assert repo.get_chunks(owner, doc.id) == []

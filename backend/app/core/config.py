@@ -8,8 +8,10 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.ingestion.chunker import ChunkingConfig
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -39,11 +41,30 @@ class Settings(BaseSettings):
     max_pdf_pages: int = Field(default=300, gt=0, le=2000)
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_batch_size: int = Field(default=32, gt=0, le=256)
+
+    # Chunking, in embedding-model tokens (tuned in Milestone 7).
+    chunk_target_tokens: int = Field(default=350, gt=0)
+    chunk_overlap_tokens: int = Field(default=60, ge=0)
+    chunk_max_tokens: int = Field(default=510, gt=0, le=510)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b-instruct"
 
     health_check_timeout_seconds: float = 3.0
     log_level: str = "INFO"
+
+    @property
+    def chunking(self) -> ChunkingConfig:
+        return ChunkingConfig(
+            target_tokens=self.chunk_target_tokens,
+            overlap_tokens=self.chunk_overlap_tokens,
+            max_tokens=self.chunk_max_tokens,
+        )
+
+    @model_validator(mode="after")
+    def _check_chunking(self) -> Settings:
+        self.chunking  # raises ValueError on an inconsistent combination  # noqa: B018
+        return self
 
     @property
     def max_upload_bytes(self) -> int:

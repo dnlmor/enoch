@@ -13,6 +13,7 @@ from psycopg import sql
 from psycopg_pool import ConnectionPool
 
 from app.db.pool import connection
+from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
 
 _COLUMN_NAMES = (
@@ -25,6 +26,7 @@ _COLUMN_NAMES = (
     "page_count",
     "status",
     "error_code",
+    "chunk_count",
     "title",
     "author",
     "created_at",
@@ -46,6 +48,7 @@ class DocumentRecord:
     page_count: int | None
     status: str
     error_code: str | None
+    chunk_count: int | None
     title: str | None
     author: str | None
     created_at: datetime
@@ -82,6 +85,9 @@ class DocumentRepository(Protocol):
         document_id: UUID,
         *,
         pages: list[PageText],
+        chunks: list[Chunk],
+        embeddings: list[list[float]],
+        embedding_model: str,
         title: str | None,
         author: str | None,
     ) -> None: ...
@@ -89,6 +95,8 @@ class DocumentRepository(Protocol):
     def mark_failed(self, owner_id: UUID, document_id: UUID, error_code: str) -> None: ...
 
     def get_pages(self, owner_id: UUID, document_id: UUID) -> list[PageText]: ...
+
+    def get_chunks(self, owner_id: UUID, document_id: UUID) -> list[Chunk]: ...
 
     def delete(self, owner_id: UUID, document_id: UUID) -> bool: ...
 
@@ -161,11 +169,16 @@ class PostgresDocumentRepository:
         document_id: UUID,
         *,
         pages: list[PageText],
+        chunks: list[Chunk],
+        embeddings: list[list[float]],
+        embedding_model: str,
         title: str | None,
         author: str | None,
     ) -> None:
-        # Pages and status change in one transaction: a document is never
-        # 'ready' with missing pages.
+        if len(chunks) != len(embeddings):
+            raise ValueError("Every chunk needs exactly one embedding")
+        # Pages, chunks and status change in one transaction: a document is
+        # never 'ready' with missing pages or chunks.
         with connection(self._pool) as conn:
             with conn.cursor() as cur:
                 cur.executemany(
@@ -173,12 +186,30 @@ class PostgresDocumentRepository:
                        values (%s, %s, %s, %s)""",
                     [(document_id, p.page_number, p.text, len(p.text)) for p in pages],
                 )
+                cur.executemany(
+                    """insert into chunks (document_id, owner_id, chunk_index, page_numbers,
+                                           text, token_count, embedding, embedding_model)
+                       values (%s, %s, %s, %s, %s, %s, %s::extensions.vector, %s)""",
+                    [
+                        (
+                            document_id,
+                            owner_id,
+                            c.chunk_index,
+                            c.page_numbers,
+                            c.text,
+                            c.token_count,
+                            _vector_literal(e),
+                            embedding_model,
+                        )
+                        for c, e in zip(chunks, embeddings, strict=True)
+                    ],
+                )
             conn.execute(
                 """update documents
-                   set status = 'ready', error_code = null, title = %s, author = %s,
-                       updated_at = now()
+                   set status = 'ready', error_code = null, chunk_count = %s,
+                       title = %s, author = %s, updated_at = now()
                    where owner_id = %s and id = %s""",
-                (title, author, owner_id, document_id),
+                (len(chunks), title, author, owner_id, document_id),
             )
 
     def mark_failed(self, owner_id: UUID, document_id: UUID, error_code: str) -> None:
@@ -200,6 +231,19 @@ class PostgresDocumentRepository:
             ).fetchall()
         return [PageText(page_number=r["page_number"], text=r["text"]) for r in rows]
 
+    def get_chunks(self, owner_id: UUID, document_id: UUID) -> list[Chunk]:
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                """select chunk_index, text, page_numbers, token_count
+                   from chunks where owner_id = %s and document_id = %s
+                   order by chunk_index""",
+                (owner_id, document_id),
+            ).fetchall()
+        return [
+            Chunk(r["chunk_index"], r["text"], list(r["page_numbers"]), r["token_count"])
+            for r in rows
+        ]
+
     def delete(self, owner_id: UUID, document_id: UUID) -> bool:
         """Deletes the row; pages (and later chunks) go with it via ON DELETE CASCADE."""
         with connection(self._pool) as conn:
@@ -217,3 +261,8 @@ class PostgresDocumentRepository:
                    where status in ('uploaded', 'processing')"""
             )
             return cur.rowcount
+
+
+def _vector_literal(values: list[float]) -> str:
+    """pgvector's text format, e.g. '[0.1,0.2]'. Avoids a type-registration dependency."""
+    return "[" + ",".join(repr(float(v)) for v in values) + "]"

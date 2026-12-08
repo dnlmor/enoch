@@ -13,6 +13,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.db.documents import PostgresDocumentRepository
 from app.db.pool import create_pool
+from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.storage.local import LocalFileStorage
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     pool.open(wait=False)
     app.state.db_pool = pool
     app.state.storage = LocalFileStorage(settings.upload_dir)
+    # Loads lazily on the first document, so startup stays fast.
+    app.state.embedder = SentenceTransformerEmbedder(
+        settings.embedding_model, batch_size=settings.embedding_batch_size
+    )
     try:
         interrupted = PostgresDocumentRepository(pool).fail_interrupted()
         if interrupted:

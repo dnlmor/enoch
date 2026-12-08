@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, UploadFile, status
 
-from app.api.dependencies import AppSettings, OwnerId, Repository, Storage
+from app.api.dependencies import AppSettings, EmbedderDep, OwnerId, Repository, Storage
 from app.core.errors import FileTooLargeError, NotFoundError
 from app.schemas.documents import DocumentList, DocumentOut
 from app.services.document_service import upload_document
@@ -18,6 +18,7 @@ async def upload(
     owner_id: OwnerId,
     repository: Repository,
     storage: Storage,
+    embedder: EmbedderDep,
     settings: AppSettings,
 ) -> DocumentOut:
     # Read at most one byte past the limit: enough to know it's too big
@@ -40,6 +41,8 @@ async def upload(
         process_document,
         repository=repository,
         storage=storage,
+        embedder=embedder,
+        chunking=settings.chunking,
         owner_id=owner_id,
         document_id=document.id,
     )

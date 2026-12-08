@@ -5,7 +5,7 @@ PYTHON := /opt/homebrew/bin/python3.14
 VENV   := backend/.venv
 
 .PHONY: help setup dev-backend dev-frontend test test-backend test-frontend test-db-up test-db-down \
-        test-integration lint format db-push
+        test-integration test-model lint format db-push
 
 help:
 	@echo "make setup         Create the backend venv and install all dependencies"
@@ -13,6 +13,7 @@ help:
 	@echo "make dev-frontend  Run the web app on http://127.0.0.1:5173"
 	@echo "make test          Run backend and frontend tests (integration tests skipped)"
 	@echo "make test-integration  Start a throwaway local Postgres and run all backend tests"
+	@echo "make test-model    Run the tests that load the real embedding model"
 	@echo "make lint          Lint and type-check both apps"
 	@echo "make format        Auto-format both apps"
 	@echo "make db-push       Apply new migrations to the linked Supabase project"
@@ -36,6 +37,9 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm test
+
+test-model:
+	cd backend && ENOCH_RUN_MODEL_TESTS=1 .venv/bin/pytest -m model
 
 # Throwaway Postgres + pgvector for integration tests. Bound to 127.0.0.1 only,
 # never the Wi-Fi; never point these tests at enoch-dev.

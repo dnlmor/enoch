@@ -3,9 +3,14 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_document_repository, get_owner_id, get_storage
+from app.api.dependencies import (
+    get_document_repository,
+    get_embedder,
+    get_owner_id,
+    get_storage,
+)
 from app.main import app
-from tests.fakes import InMemoryDocumentRepository, InMemoryStorage
+from tests.fakes import FakeEmbedder, InMemoryDocumentRepository, InMemoryStorage
 from tests.fixtures.pdf_factory import make_pdf
 
 OWNER = uuid4()
@@ -17,6 +22,7 @@ def ctx():
     app.dependency_overrides[get_document_repository] = lambda: repo
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_owner_id] = lambda: OWNER
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
     # No lifespan: unit tests never open a database pool.
     client = TestClient(app)
     yield client, repo, storage
@@ -42,6 +48,7 @@ def test_upload_accepts_pdf_and_processes_it(ctx):
     detail = client.get(f"/api/v1/documents/{body['id']}").json()
     assert detail["status"] == "ready"
     assert detail["page_count"] == 1
+    assert detail["chunk_count"] == 1
 
     (key,) = storage.files
     assert key.startswith(f"{OWNER}/") and "report" not in key

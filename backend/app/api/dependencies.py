@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 
 from app.core.config import Settings, get_settings
 from app.db.documents import DocumentRepository, PostgresDocumentRepository
+from app.ingestion.embedder import Embedder
 from app.storage.base import FileStorage
 
 
@@ -23,7 +24,12 @@ def get_storage(request: Request) -> FileStorage:
     return request.app.state.storage
 
 
+def get_embedder(request: Request) -> Embedder:
+    return request.app.state.embedder
+
+
 OwnerId = Annotated[UUID, Depends(get_owner_id)]
 Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
+EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 AppSettings = Annotated[Settings, Depends(get_settings)]

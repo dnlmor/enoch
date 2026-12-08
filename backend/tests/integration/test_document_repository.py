@@ -14,7 +14,10 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from app.db.documents import PostgresDocumentRepository
+from app.db.pool import configure_connection
+from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
+from tests.fakes import FakeEmbedder
 
 pytestmark = pytest.mark.integration
 
@@ -35,7 +38,12 @@ def pool():
         for migration in sorted(MIGRATIONS.glob("*.sql")):
             conn.execute(migration.read_text())
 
-    p = ConnectionPool(TEST_DATABASE_URL, kwargs={"row_factory": dict_row}, open=True)
+    p = ConnectionPool(
+        TEST_DATABASE_URL,
+        kwargs={"row_factory": dict_row},
+        configure=configure_connection,
+        open=True,
+    )
     yield p
     p.close()
 
@@ -43,6 +51,23 @@ def pool():
 @pytest.fixture
 def repo(pool):
     return PostgresDocumentRepository(pool)
+
+
+EMBEDDER = FakeEmbedder()
+
+
+def ready(repo, owner, doc_id, pages, chunks=None, title=None):
+    chunks = chunks if chunks is not None else [Chunk(0, pages[0].text, [1], 1)]
+    repo.mark_ready(
+        owner,
+        doc_id,
+        pages=pages,
+        chunks=chunks,
+        embeddings=EMBEDDER.embed_documents([c.text for c in chunks]),
+        embedding_model=EMBEDDER.model_name,
+        title=title,
+        author=None,
+    )
 
 
 def new_doc(repo, owner, sha="a" * 64):
@@ -80,36 +105,40 @@ def test_status_lifecycle_and_pages(repo):
 
     assert repo.mark_processing(owner, doc.id) is True
     assert repo.mark_processing(owner, doc.id) is False  # cannot be claimed twice
-    repo.mark_ready(
-        owner, doc.id, pages=[PageText(1, "one"), PageText(2, "two")], title="T", author=None
-    )
+    chunks = [Chunk(0, "one", [1], 1), Chunk(1, "one two", [1, 2], 2)]
+    ready(repo, owner, doc.id, [PageText(1, "one"), PageText(2, "two")], chunks, title="T")
 
-    ready = repo.get(owner, doc.id)
-    assert (ready.status, ready.title) == ("ready", "T")
+    ready_doc = repo.get(owner, doc.id)
+    assert (ready_doc.status, ready_doc.title, ready_doc.chunk_count) == ("ready", "T", 2)
+    assert [c.page_numbers for c in repo.get_chunks(owner, doc.id)] == [[1], [1, 2]]
+    assert repo.get_chunks(uuid4(), doc.id) == []
     assert [p.text for p in repo.get_pages(owner, doc.id)] == ["one", "two"]
     assert repo.get_pages(uuid4(), doc.id) == []
 
 
-def test_delete_cascades_to_pages(repo, pool):
+def test_delete_cascades_to_pages_and_chunks(repo, pool):
     owner = uuid4()
     doc = new_doc(repo, owner, sha="d" * 64)
-    repo.mark_ready(owner, doc.id, pages=[PageText(1, "x")], title=None, author=None)
+    ready(repo, owner, doc.id, [PageText(1, "x")])
 
     assert repo.delete(uuid4(), doc.id) is False  # not the owner
     assert repo.delete(owner, doc.id) is True
 
     with pool.connection() as conn:
-        left = conn.execute(
+        pages = conn.execute(
             "select count(*) as n from document_pages where document_id = %s", (doc.id,)
         ).fetchone()
-    assert left["n"] == 0
+        chunks = conn.execute(
+            "select count(*) as n from chunks where document_id = %s", (doc.id,)
+        ).fetchone()
+    assert pages["n"] == chunks["n"] == 0
 
 
 def test_nul_free_text_and_unicode_roundtrip(repo):
     owner = uuid4()
     doc = new_doc(repo, owner, sha="e" * 64)
     text = "Résumé — €12 (≈ 3%) 漢字"
-    repo.mark_ready(owner, doc.id, pages=[PageText(1, text)], title=None, author=None)
+    ready(repo, owner, doc.id, [PageText(1, text)])
     assert repo.get_pages(owner, doc.id)[0].text == text
 
 
@@ -126,9 +155,40 @@ def test_row_level_security_is_enabled(pool):
     with pool.connection() as conn:
         rows = conn.execute(
             """select relname, relrowsecurity from pg_class
-               where relname in ('documents', 'document_pages')"""
+               where relname in ('documents', 'document_pages', 'chunks')"""
         ).fetchall()
     assert {r["relname"]: r["relrowsecurity"] for r in rows} == {
         "documents": True,
         "document_pages": True,
+        "chunks": True,
     }
+
+
+def test_chunk_owner_must_match_its_document(repo, pool):
+    owner = uuid4()
+    doc = new_doc(repo, owner, sha="9" * 64)
+    vector = "[" + ",".join(["0"] * 383 + ["1"]) + "]"
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), pool.connection() as conn:
+        conn.execute(
+            """insert into chunks (document_id, owner_id, chunk_index, page_numbers, text,
+                                   token_count, embedding, embedding_model)
+               values (%s, %s, 0, '{1}', 'x', 1, %s::extensions.vector, 'm')""",
+            (doc.id, uuid4(), vector),
+        )
+
+
+def test_stored_vectors_support_cosine_search(repo, pool):
+    owner = uuid4()
+    doc = new_doc(repo, owner, sha="8" * 64)
+    chunks = [Chunk(0, "alpha", [1], 1), Chunk(1, "beta", [1], 1)]
+    ready(repo, owner, doc.id, [PageText(1, "alpha beta")], chunks)
+    query = "[" + ",".join(repr(v) for v in EMBEDDER.embed_query("beta")) + "]"
+
+    with pool.connection() as conn:
+        top = conn.execute(
+            """select text, embedding <=> %s::extensions.vector as distance
+               from chunks where owner_id = %s order by distance limit 1""",
+            (query, owner),
+        ).fetchone()
+    assert top["text"] == "beta"
+    assert top["distance"] < 1e-6

@@ -1,4 +1,4 @@
-"""Background processing: stored PDF -> page text in Postgres.
+"""Background processing: stored PDF -> page text -> chunks -> embeddings.
 
 Runs after the upload response has been sent. Any failure ends in status
 'failed' with a stable error_code; the document is never left 'processing'
@@ -11,7 +11,9 @@ from uuid import UUID
 import pypdfium2 as pdfium
 
 from app.db.documents import DocumentRepository
+from app.ingestion.chunker import ChunkingConfig, chunk_pages
 from app.ingestion.cleaner import clean_text
+from app.ingestion.embedder import Embedder
 from app.ingestion.pdf_parser import PageText, parse_pdf
 from app.storage.base import FileStorage, StorageObjectNotFoundError
 
@@ -21,8 +23,18 @@ logger = logging.getLogger(__name__)
 MIN_DOCUMENT_CHARS = 20
 
 
+class EmbeddingError(RuntimeError):
+    pass
+
+
 def process_document(
-    *, repository: DocumentRepository, storage: FileStorage, owner_id: UUID, document_id: UUID
+    *,
+    repository: DocumentRepository,
+    storage: FileStorage,
+    embedder: Embedder,
+    chunking: ChunkingConfig,
+    owner_id: UUID,
+    document_id: UUID,
 ) -> None:
     if not repository.mark_processing(owner_id, document_id):
         logger.info("Document %s not claimable (missing or already processed)", document_id)
@@ -42,13 +54,29 @@ def process_document(
             logger.info("Document %s has no extractable text", document_id)
             return
 
+        chunks = chunk_pages(pages, embedder.count_tokens, chunking)
+        try:
+            embeddings = embedder.embed_documents([c.text for c in chunks])
+        except Exception as exc:
+            raise EmbeddingError from exc
+
         repository.mark_ready(
-            owner_id, document_id, pages=pages, title=parsed.title, author=parsed.author
+            owner_id,
+            document_id,
+            pages=pages,
+            chunks=chunks,
+            embeddings=embeddings,
+            embedding_model=embedder.model_name,
+            title=parsed.title,
+            author=parsed.author,
         )
-        logger.info("Document %s ready: %d pages", document_id, len(pages))
+        logger.info("Document %s ready: %d pages, %d chunks", document_id, len(pages), len(chunks))
     except StorageObjectNotFoundError:
         repository.mark_failed(owner_id, document_id, "file_missing")
         logger.error("Stored file missing for document %s", document_id)
+    except EmbeddingError:
+        repository.mark_failed(owner_id, document_id, "embedding_error")
+        logger.exception("Embedding failed for document %s", document_id)
     except pdfium.PdfiumError:
         repository.mark_failed(owner_id, document_id, "invalid_pdf")
         logger.warning("Document %s could not be parsed", document_id)

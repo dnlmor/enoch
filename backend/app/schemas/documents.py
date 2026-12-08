@@ -14,6 +14,7 @@ ERROR_MESSAGES: dict[str, str] = {
     ),
     "file_missing": "The uploaded file could not be found. Please upload it again.",
     "processing_interrupted": "Processing was interrupted. Please upload the file again.",
+    "embedding_error": "The document could not be indexed for search. Please try again.",
     "processing_error": "Something went wrong while processing this PDF. Please try again.",
 }
 
@@ -27,6 +28,7 @@ class DocumentOut(BaseModel):
     error_code: str | None
     error_message: str | None
     page_count: int | None
+    chunk_count: int | None
     size_bytes: int
     title: str | None
     created_at: datetime
@@ -41,6 +43,7 @@ class DocumentOut(BaseModel):
             error_code=doc.error_code,
             error_message=ERROR_MESSAGES.get(doc.error_code) if doc.error_code else None,
             page_count=doc.page_count,
+            chunk_count=doc.chunk_count,
             size_bytes=doc.size_bytes,
             title=doc.title,
             created_at=doc.created_at,

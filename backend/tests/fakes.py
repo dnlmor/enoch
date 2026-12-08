@@ -1,5 +1,7 @@
 """In-memory stand-ins for the repository and storage, used by unit tests."""
 
+import hashlib
+import math
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -33,6 +35,8 @@ class InMemoryDocumentRepository:
     def __init__(self) -> None:
         self.docs: dict[UUID, DocumentRecord] = {}
         self.pages: dict[UUID, list[PageText]] = {}
+        self.chunks: dict[UUID, list] = {}
+        self.embeddings: dict[UUID, list[list[float]]] = {}
 
     def _owned(self, owner_id: UUID, document_id: UUID) -> DocumentRecord | None:
         doc = self.docs.get(document_id)
@@ -50,6 +54,7 @@ class InMemoryDocumentRepository:
             page_count=page_count,
             status="uploaded",
             error_code=None,
+            chunk_count=None,
             title=None,
             author=None,
             created_at=now,
@@ -81,11 +86,21 @@ class InMemoryDocumentRepository:
         self.docs[document_id] = replace(doc, status="processing")
         return True
 
-    def mark_ready(self, owner_id, document_id, *, pages, title, author):
+    def mark_ready(
+        self, owner_id, document_id, *, pages, chunks, embeddings, embedding_model, title, author
+    ):
         doc = self._owned(owner_id, document_id)
+        assert len(chunks) == len(embeddings)
         self.pages[document_id] = list(pages)
+        self.chunks[document_id] = list(chunks)
+        self.embeddings[document_id] = list(embeddings)
         self.docs[document_id] = replace(
-            doc, status="ready", error_code=None, title=title, author=author
+            doc,
+            status="ready",
+            error_code=None,
+            chunk_count=len(chunks),
+            title=title,
+            author=author,
         )
 
     def mark_failed(self, owner_id, document_id, error_code):
@@ -94,6 +109,9 @@ class InMemoryDocumentRepository:
 
     def get_pages(self, owner_id, document_id):
         return self.pages.get(document_id, []) if self._owned(owner_id, document_id) else []
+
+    def get_chunks(self, owner_id, document_id):
+        return self.chunks.get(document_id, []) if self._owned(owner_id, document_id) else []
 
     def delete(self, owner_id, document_id):
         if not self._owned(owner_id, document_id):
@@ -104,3 +122,36 @@ class InMemoryDocumentRepository:
 
     def fail_interrupted(self):
         return 0
+
+
+def word_count(text: str) -> int:
+    return len(text.split())
+
+
+class FakeEmbedder:
+    """Deterministic, model-free embedder: 1 token per word, hash-based unit vectors."""
+
+    model_name = "fake-embedder"
+    dimension = 384
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls = 0
+
+    def count_tokens(self, text: str) -> int:
+        return word_count(text)
+
+    def _vector(self, text: str) -> list[float]:
+        seed = hashlib.sha256(text.encode()).digest()
+        raw = [((seed[i % 32] + i) % 17) - 8.0 for i in range(self.dimension)]
+        norm = math.sqrt(sum(v * v for v in raw)) or 1.0
+        return [v / norm for v in raw]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("embedding backend unavailable")
+        return [self._vector(t) for t in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector(text)
