@@ -21,7 +21,7 @@ dist/
 !.env.example
 
 # Local data (uploads, caches) — never commit user documents
-storage/
+/storage/
 backend/storage/
 
 # Supabase local temp files
