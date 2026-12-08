@@ -11,7 +11,9 @@ dependencies = [
     "fastapi>=0.120",
     "uvicorn[standard]>=0.38",
     "pydantic-settings>=2.11",
-    "psycopg[binary]>=3.3",
+    "psycopg[binary,pool]>=3.3",
+    "pypdfium2>=5.0",
+    "python-multipart>=0.0.20",
     "httpx2>=2.18",
 ]
 
@@ -36,3 +38,6 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "integration: needs a real Postgres (set TEST_DATABASE_URL); skipped otherwise",
+]

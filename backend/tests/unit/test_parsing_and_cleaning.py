@@ -1,0 +1,30 @@
+from app.ingestion.cleaner import clean_text
+from app.ingestion.pdf_parser import parse_pdf
+from tests.fixtures.pdf_factory import make_pdf
+
+
+def test_parse_keeps_text_on_its_own_1_based_page():
+    parsed = parse_pdf(make_pdf(["Alpha first page", "Beta second page"], title="Report"))
+    assert [p.page_number for p in parsed.pages] == [1, 2]
+    assert "Alpha" in parsed.pages[0].text and "Beta" not in parsed.pages[0].text
+    assert "Beta" in parsed.pages[1].text
+    assert parsed.title == "Report"
+
+
+def test_parse_empty_page_gives_empty_text():
+    parsed = parse_pdf(make_pdf([""]))
+    assert parsed.pages[0].text.strip() == ""
+
+
+def test_clean_removes_nul_and_control_characters():
+    assert clean_text("a\x00b\x07c") == "abc"
+
+
+def test_clean_normalises_whitespace_but_keeps_paragraphs():
+    raw = "Line  one\r\n  Line\ttwo\n\n\n\nNext   paragraph  "
+    assert clean_text(raw) == "Line one\nLine two\n\nNext paragraph"
+
+
+def test_clean_keeps_numbers_symbols_and_hyphens():
+    raw = "Revenue: €1,250.50 (+3.2%) — well-\nknown"
+    assert clean_text(raw) == "Revenue: €1,250.50 (+3.2%) — well-\nknown"

@@ -4,13 +4,15 @@
 PYTHON := /opt/homebrew/bin/python3.14
 VENV   := backend/.venv
 
-.PHONY: help setup dev-backend dev-frontend test test-backend test-frontend lint format db-push
+.PHONY: help setup dev-backend dev-frontend test test-backend test-frontend test-db-up test-db-down \
+        test-integration lint format db-push
 
 help:
 	@echo "make setup         Create the backend venv and install all dependencies"
 	@echo "make dev-backend   Run the API on http://127.0.0.1:8000"
 	@echo "make dev-frontend  Run the web app on http://127.0.0.1:5173"
-	@echo "make test          Run backend and frontend tests"
+	@echo "make test          Run backend and frontend tests (integration tests skipped)"
+	@echo "make test-integration  Start a throwaway local Postgres and run all backend tests"
 	@echo "make lint          Lint and type-check both apps"
 	@echo "make format        Auto-format both apps"
 	@echo "make db-push       Apply new migrations to the linked Supabase project"
@@ -34,6 +36,22 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm test
+
+# Throwaway Postgres + pgvector for integration tests. Bound to 127.0.0.1 only,
+# never the Wi-Fi; never point these tests at enoch-dev.
+TEST_DB_URL := postgresql://postgres:postgres@127.0.0.1:55432/postgres
+
+test-db-up:
+	docker run -d --rm --name enoch-test-db -e POSTGRES_PASSWORD=postgres \
+		-p 127.0.0.1:55432:5432 pgvector/pgvector:pg17
+	@until docker exec enoch-test-db pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done; sleep 2
+
+test-db-down:
+	docker stop enoch-test-db
+
+test-integration: test-db-up
+	cd backend && TEST_DATABASE_URL=$(TEST_DB_URL) .venv/bin/pytest; \
+		status=$$?; docker stop enoch-test-db >/dev/null; exit $$status
 
 lint:
 	cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .

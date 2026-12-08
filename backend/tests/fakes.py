@@ -1,0 +1,106 @@
+"""In-memory stand-ins for the repository and storage, used by unit tests."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from app.db.documents import DocumentRecord
+from app.ingestion.pdf_parser import PageText
+from app.storage.base import StorageObjectNotFoundError, validate_storage_key
+
+
+class InMemoryStorage:
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    def save(self, key: str, data: bytes) -> None:
+        self.files[validate_storage_key(key)] = data
+
+    def read(self, key: str) -> bytes:
+        try:
+            return self.files[validate_storage_key(key)]
+        except KeyError as exc:
+            raise StorageObjectNotFoundError(key) from exc
+
+    def delete(self, key: str) -> None:
+        self.files.pop(validate_storage_key(key), None)
+
+    def exists(self, key: str) -> bool:
+        return validate_storage_key(key) in self.files
+
+
+class InMemoryDocumentRepository:
+    def __init__(self) -> None:
+        self.docs: dict[UUID, DocumentRecord] = {}
+        self.pages: dict[UUID, list[PageText]] = {}
+
+    def _owned(self, owner_id: UUID, document_id: UUID) -> DocumentRecord | None:
+        doc = self.docs.get(document_id)
+        return doc if doc and doc.owner_id == owner_id else None
+
+    def create(self, *, owner_id, filename, storage_key, sha256, size_bytes, page_count):
+        now = datetime.now(UTC)
+        doc = DocumentRecord(
+            id=uuid4(),
+            owner_id=owner_id,
+            filename=filename,
+            storage_key=storage_key,
+            content_sha256=sha256,
+            size_bytes=size_bytes,
+            page_count=page_count,
+            status="uploaded",
+            error_code=None,
+            title=None,
+            author=None,
+            created_at=now,
+            updated_at=now,
+        )
+        self.docs[doc.id] = doc
+        return doc
+
+    def get(self, owner_id, document_id):
+        return self._owned(owner_id, document_id)
+
+    def get_by_hash(self, owner_id, sha256):
+        return next(
+            (
+                d
+                for d in self.docs.values()
+                if d.owner_id == owner_id and d.content_sha256 == sha256
+            ),
+            None,
+        )
+
+    def list(self, owner_id):
+        return [d for d in self.docs.values() if d.owner_id == owner_id]
+
+    def mark_processing(self, owner_id, document_id):
+        doc = self._owned(owner_id, document_id)
+        if not doc or doc.status != "uploaded":
+            return False
+        self.docs[document_id] = replace(doc, status="processing")
+        return True
+
+    def mark_ready(self, owner_id, document_id, *, pages, title, author):
+        doc = self._owned(owner_id, document_id)
+        self.pages[document_id] = list(pages)
+        self.docs[document_id] = replace(
+            doc, status="ready", error_code=None, title=title, author=author
+        )
+
+    def mark_failed(self, owner_id, document_id, error_code):
+        doc = self._owned(owner_id, document_id)
+        self.docs[document_id] = replace(doc, status="failed", error_code=error_code)
+
+    def get_pages(self, owner_id, document_id):
+        return self.pages.get(document_id, []) if self._owned(owner_id, document_id) else []
+
+    def delete(self, owner_id, document_id):
+        if not self._owned(owner_id, document_id):
+            return False
+        del self.docs[document_id]
+        self.pages.pop(document_id, None)
+        return True
+
+    def fail_interrupted(self):
+        return 0

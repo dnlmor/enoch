@@ -1,0 +1,29 @@
+"""Request-scoped dependencies. Tests override these instead of patching internals."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import Depends, Request
+
+from app.core.config import Settings, get_settings
+from app.db.documents import DocumentRepository, PostgresDocumentRepository
+from app.storage.base import FileStorage
+
+
+def get_owner_id(settings: Annotated[Settings, Depends(get_settings)]) -> UUID:
+    """Version 1: the single local user. Version 1.5: the verified Supabase session's user."""
+    return settings.local_owner_id
+
+
+def get_document_repository(request: Request) -> DocumentRepository:
+    return PostgresDocumentRepository(request.app.state.db_pool)
+
+
+def get_storage(request: Request) -> FileStorage:
+    return request.app.state.storage
+
+
+OwnerId = Annotated[UUID, Depends(get_owner_id)]
+Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
+Storage = Annotated[FileStorage, Depends(get_storage)]
+AppSettings = Annotated[Settings, Depends(get_settings)]
