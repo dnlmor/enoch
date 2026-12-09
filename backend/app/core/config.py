@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     max_documents_per_query: int = Field(default=50, ge=1, le=500)
     # Combine vector search with keyword (full-text) search.
     retrieval_hybrid: bool = True
+    # Put the question before the sources as well as after them in the prompt.
+    prompt_question_first: bool = True
     enable_debug_endpoints: bool = True
 
     health_check_timeout_seconds: float = 3.0
@@ -109,6 +111,7 @@ class Settings(BaseSettings):
             temperature=self.ollama_temperature,
             num_ctx=self.ollama_num_ctx,
             num_predict=self.ollama_num_predict,
+            question_first=self.prompt_question_first,
         )
 
     @property

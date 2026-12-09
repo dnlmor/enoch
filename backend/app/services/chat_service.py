@@ -75,7 +75,9 @@ def answer_question(
     t_retrieved = time.perf_counter()
     hits = [r.hit for r in retrieval.results]
 
-    budget = context_budget(options, embedder.count_tokens(question))
+    # With question_first the question appears twice (before and after the sources).
+    copies = 2 if options.question_first else 1
+    budget = context_budget(options, copies * embedder.count_tokens(question))
     sources = select_sources(hits, embedder.count_tokens, budget)
 
     def result(
@@ -116,7 +118,8 @@ def answer_question(
         return result(ABSTENTION_MESSAGE, True, "no_relevant_sources", [])
 
     notify("generating")
-    response = llm.chat(build_messages(question, sources), options)
+    messages = build_messages(question, sources, question_first=options.question_first)
+    response = llm.chat(messages, options)
     notify("validating")
     validated = validate_answer(response.text, sources)
 

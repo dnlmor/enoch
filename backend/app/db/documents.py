@@ -118,6 +118,8 @@ class DocumentRepository(Protocol):
 
     def statuses(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]: ...
 
+    def filenames(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]: ...
+
     def search_chunks(
         self,
         owner_id: UUID,
@@ -315,6 +317,14 @@ class PostgresDocumentRepository:
                 (owner_id, document_ids),
             ).fetchall()
         return {r["id"]: r["status"] for r in rows}
+
+    def filenames(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]:
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                "select id, filename from documents where owner_id = %s and id = any(%s)",
+                (owner_id, document_ids),
+            ).fetchall()
+        return {r["id"]: r["filename"] for r in rows}
 
     def search_chunks(
         self,

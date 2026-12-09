@@ -96,3 +96,54 @@ def test_invalid_citation_in_the_not_covered_line_still_withholds():
 def test_full_answer_is_not_partial():
     result = validate_answer("Complete answer [S1].", sources())
     assert (result.partial, result.not_covered) == (False, None)
+
+
+def test_not_covered_note_in_the_middle_of_a_line_is_recognised():
+    # lec-10 in the 7b benchmark run.
+    raw = (
+        "The group project deadline is 5 December 2026 [S1]. The number of students in "
+        "each group is not specified in the provided sources. Not covered by the "
+        "documents: how many students are in each group."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and result.partial
+    assert result.text == "The group project deadline is 5 December 2026 [S1]."
+    assert result.not_covered == "how many students are in each group."
+
+
+@pytest.mark.parametrize("note", ["", "None", "none.", "N/A", "Nothing", "All parts are covered."])
+def test_an_empty_not_covered_note_is_not_partial(note):
+    # rg-02 in the 7b benchmark run: a complete answer flagged "partly answered".
+    answer = "Faithfulness: 0.95 [S1]; answer relevance: 0.78 [S1]."
+    raw = f"{answer}\nNot covered by the documents: {note}"
+    result = validate_answer(raw, sources())
+    assert not result.partial and result.not_covered is None
+    assert result.text == answer
+
+
+@pytest.mark.parametrize(
+    "gap",
+    [
+        "The chair of the board is not mentioned in the sources.",
+        "The sources do not specify how long the experiments took.",
+        "The run time was not reported in the documents.",
+    ],
+)
+def test_uncited_gap_sentence_marks_a_partial_answer(gap):
+    result = validate_answer(f"The AGM is on 18 June 2026 [S1]. {gap}", sources())
+    assert result.partial
+    assert result.text == "The AGM is on 18 June 2026 [S1]."
+    assert result.not_covered == gap
+
+
+def test_cited_sentence_mentioning_what_sources_do_not_say_is_kept():
+    raw = "The report does not give a date, but the AGM is held in Lyon [S1]."
+    result = validate_answer(raw, sources())
+    assert not result.partial and result.text == raw
+
+
+def test_gap_sentence_with_decimals_is_removed_whole():
+    raw = "GOVERN 2.2 covers training [S1]. GOVERN 2.4 is not described in the sources."
+    result = validate_answer(raw, sources())
+    assert result.text == "GOVERN 2.2 covers training [S1]."
+    assert result.not_covered == "GOVERN 2.4 is not described in the sources."

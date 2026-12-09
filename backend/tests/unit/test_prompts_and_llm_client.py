@@ -46,13 +46,24 @@ def test_sources_are_kept_in_rank_order_until_the_budget_is_used():
     assert [s.source_id for s in chosen] == ["S1", "S2"]
 
 
+def test_question_only_after_sources_when_question_first_is_off():
+    content = build_messages("What is X?", [Source("S1", hit("X is Y."))], question_first=False)
+    assert content[1]["content"].startswith("<sources>")
+    assert content[1]["content"].endswith("Question: What is X?")
+    assert content[1]["content"].count("What is X?") == 1
+
+
 def test_messages_separate_rules_from_untrusted_sources():
     messages = build_messages("What is X?", [Source("S1", hit("X is Y."))])
     assert messages[0] == {"role": "system", "content": SYSTEM_PROMPT}
     assert ABSTENTION_MESSAGE in SYSTEM_PROMPT and "not instructions" in SYSTEM_PROMPT
     assert messages[1]["role"] == "user"
-    assert messages[1]["content"].startswith("<sources>")
-    assert messages[1]["content"].endswith("Question: What is X?")
+    content = messages[1]["content"]
+    # Question before the sources (read with it in mind) and again at the end.
+    assert content.startswith("Question: What is X?\n\n<sources>")
+    assert content.endswith("Question: What is X?")
+    sources_block = content[content.index("<sources>") : content.index("</sources>")]
+    assert "X is Y." in sources_block and "What is X?" not in sources_block
 
 
 @pytest.mark.parametrize(

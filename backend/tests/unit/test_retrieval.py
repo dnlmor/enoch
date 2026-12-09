@@ -9,6 +9,7 @@ from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
 from app.retrieval.retriever import (
     RetrievalSettings,
+    name_words,
     reciprocal_rank_fusion,
     remove_redundant,
     retrieve,
@@ -238,3 +239,47 @@ def test_hybrid_search_stays_within_owner_and_selection(repo):
     hybrid = RetrievalSettings(top_k=5, hybrid=True)
     result = search(repo, owner, [mine.id], "GOVERN 2.3 executive leadership", hybrid)
     assert {r.hit.document_id for r in result.results} == {mine.id}
+
+
+def test_name_words_keep_distinctive_filename_words():
+    assert name_words("ragas-2309.15217v2.pdf") == {"ragas"}
+    assert name_words("nist-ai-rmf-1.0.pdf") == {"nist", "rmf"}
+    assert name_words("mkt512-lecture4-consumer-behaviour.pdf") == {
+        "mkt",
+        "lecture",
+        "consumer",
+        "behaviour",
+    }
+    assert name_words("final report (copy).pdf") == set()
+
+
+RAGAS = [
+    "Ragas measures faithfulness of an answer to its retrieved context.",
+    "Ragas faithfulness counts statements supported by the context.",
+    "Ragas answer relevance compares generated questions with the original question.",
+    "Ragas context relevance extracts sentences from the context.",
+]
+NIST = ["Valid and reliable is a necessary condition of trustworthiness."]
+
+
+def test_a_document_named_in_the_question_gets_a_passage(repo):
+    owner = uuid4()
+    ragas = ready_document(repo, owner, RAGAS, filename="ragas-2309.15217v2.pdf")
+    nist = ready_document(repo, owner, NIST, filename="nist-ai-rmf-1.0.pdf")
+    question = "What does Ragas call faithfulness, and what does NIST name first?"
+    settings = RetrievalSettings(top_k=3, candidate_multiplier=1)
+
+    result = search(repo, owner, [ragas.id, nist.id], question, settings)
+
+    docs = [r.hit.document_id for r in result.results]
+    assert nist.id in docs and len(docs) == 3
+    assert docs[:2] == [ragas.id, ragas.id]  # the best Ragas passages stay first
+
+
+def test_questions_naming_no_document_are_unchanged(repo):
+    owner = uuid4()
+    ragas = ready_document(repo, owner, RAGAS, filename="ragas-2309.15217v2.pdf")
+    nist = ready_document(repo, owner, NIST, filename="nist-ai-rmf-1.0.pdf")
+    settings = RetrievalSettings(top_k=3, candidate_multiplier=1)
+    result = search(repo, owner, [ragas.id, nist.id], "How is faithfulness measured?", settings)
+    assert {r.hit.document_id for r in result.results} == {ragas.id}

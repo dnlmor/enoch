@@ -144,6 +144,9 @@ class InMemoryDocumentRepository:
     def statuses(self, owner_id, document_ids):
         return {d: self.docs[d].status for d in document_ids if self._owned(owner_id, d)}
 
+    def filenames(self, owner_id, document_ids):
+        return {d: self.docs[d].filename for d in document_ids if self._owned(owner_id, d)}
+
     def search_chunks(self, owner_id, document_ids, query_embedding, limit):
         if not document_ids:
             return []

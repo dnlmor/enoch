@@ -211,3 +211,64 @@ for 7c:
   (over-eager partial detection).
 - `lec-10`: the mid-line "Not covered by the documents:" bug.
 - `x-04`: one document dominates the top 5 (retrieval, deferred to 7d).
+
+## Milestone 7c: answer quality
+
+Targets: every item still wrong after 7b.
+
+| Item | Problem | Change |
+|---|---|---|
+| `lec-10` | "Not covered by the documents:" written mid-line was not recognised, so the answer showed as complete with the note in its text | The note is recognised anywhere; uncited sentences such as "X is not specified in the sources" also mark a partial answer and move to the "not covered" note |
+| `rg-02` | Complete answer flagged "partly answered" (an empty "Not covered" note) | Notes that name nothing ("none", "N/A", empty) are ignored |
+| `ni-10`, `ni-14`, `rg-06` | Answer passage given to the model, which still said it couldn't find it | Prompt rewritten: refuse *only if no source answers any part* (the old rule could be read as "refuse if any part is missing"); read every source, including the last, tables and broken lines; the question now comes before and after the sources |
+| `x-04` | One document filled the top 5; the other half of the question was never seen | When the question names a selected document (a distinctive word of its filename, e.g. "Ragas", "NIST"), the best passage for the part of the question naming it is searched in that document and swapped in for the lowest-ranked passage of a document with more than one |
+
+New metric: **strict recall of the passages given to the model** (exactly the top 5
+after every retrieval rule). Retrieval-only results with the 7c rules:
+
+| | 7b | 7c |
+|---|---|---|
+| Passages given to the model, own documents | 99% (`x-04` half missing) | **100%** |
+| Passages given to the model, whole library | 95% | 96% |
+
+Still missing in whole-library mode: `rg-04`, `rg-06` (the best Ragas passage for
+these questions is not the one holding the answer; requiring it for single-part
+questions was tried and measured no gain, so it was reverted).
+
+### Answers with 7c (2026-12-09, M1 Pro, runs `7c3-part1` and `7c3-part2`)
+
+| Metric | 7a baseline | 7b | 7c |
+|---|---|---|---|
+| Correct outcome (all 59) | 81% | 90% | **97%** |
+| Fact recall | 82% | 93% | **100%** |
+| Citation precision | 96% | 98% | 96% |
+| Correct abstentions | 100% | 100% | 100% |
+| False abstentions | 13% | 6% | **0%** |
+| 'Partly answered' on full answers | 6% | 4% | 4% |
+| Partial questions flagged partial | 60% | 80% | **100%** |
+| Answers using a forbidden fact | 0% | 0% | 0% |
+| Total time p50 (part 1 / part 2) | – | 6.3 s / 3.1 s | 7.6 s / 4.9 s |
+
+How the prompt changes were settled (each a separate run):
+
+1. **Question before and after the sources** fixed the false abstentions: with the
+   question only after the sources (`--question-first off`), `ni-10` and `ni-14` were
+   refused again (false abstentions 0% vs 11% on the same 22 items). Its cost is small:
+   prompt reading p50 6.2 s vs 5.9 s on those items (about 5%). The slowdown since 7b
+   was mostly machine state (heat), not the layout.
+2. That layout made the model add notes about details the question did not ask for
+   (`ni-15`, `x-02`). A rule phrased as a prohibition did not help; a rule phrased as an
+   instruction ("if the sources answer every part of the question, end your answer
+   there") fixed `ni-15` without losing any genuine partial answer.
+
+Remaining (2 of 59), both the model's judgement rather than Enoch's code:
+
+- `x-02`: complete, correct answer plus a note that the documents do not detail "the
+  content or structure" of the task.
+- `rg-06`: a reading error. The paper gives one figure for two dimensions ("for
+  faithfulness and context relevance ... around 95%"); the model reports the two other
+  figures correctly but says the context-relevance figure is missing.
+
+Not done on purpose: no prompt rule written for these two items. With 59 questions,
+rules aimed at single items would raise the score without making Enoch better on new
+documents. A larger model is the general remedy for reading errors.

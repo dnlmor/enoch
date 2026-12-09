@@ -9,6 +9,7 @@ Security rules enforced here (and again in SQL):
 
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -95,6 +96,23 @@ def retrieve(
         if settings.max_distance is None or h.distance <= settings.max_distance
     ]
     kept, redundant = remove_redundant(within, k, settings.overlap_threshold)
+    if len(selected) > 1:
+
+        def best_in(doc_id: UUID, clause: str) -> ChunkHit | None:
+            # Search that one document with the part of the question that names it:
+            # the whole question is often mostly about the other document.
+            vector = query_vector if clause == question else embedder.embed_query(clause)
+            ranked = [repository.search_chunks(owner_id, [doc_id], vector, limit=3)]
+            if settings.hybrid:
+                ranked.append(
+                    repository.keyword_search_chunks(owner_id, [doc_id], clause, vector, limit=3)
+                )
+            fused = reciprocal_rank_fusion(ranked, settings.rrf_k)
+            return fused[0] if fused else None
+
+        kept = _include_named_documents(
+            kept, question, repository.filenames(owner_id, selected), best_in
+        )
 
     return RetrievalResult(
         results=[RankedHit(rank=i + 1, hit=h) for i, h in enumerate(kept)],
@@ -105,6 +123,96 @@ def retrieve(
         duration_ms=(time.perf_counter() - started) * 1000,
         timings_ms=timings,
     )
+
+
+# Filename words too generic to show that a question is about one specific document.
+_GENERIC_NAME_WORDS = {
+    "pdf",
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "final",
+    "draft",
+    "copy",
+    "version",
+    "new",
+    "document",
+    "documents",
+    "file",
+    "report",
+    "paper",
+    "notes",
+    "slides",
+    "chapter",
+    "part",
+}
+
+
+def name_words(filename: str) -> set[str]:
+    """Distinctive words of a filename: "ragas-2309.15217v2.pdf" -> {"ragas"}."""
+    stem = filename.rsplit(".", 1)[0].lower()
+    words = {re.sub(r"\d+$", "", w) for w in re.split(r"[^a-z0-9]+", stem)}
+    return {w for w in words if len(w) >= 3 and w.isalpha() and w not in _GENERIC_NAME_WORDS}
+
+
+def _include_named_documents(
+    kept: list[ChunkHit],
+    question: str,
+    filenames: dict[UUID, str],
+    best_in: Callable[[UUID, str], ChunkHit | None],
+) -> list[ChunkHit]:
+    """Make sure every selected document the question names has a passage.
+
+    A question such as "What does Ragas call X, and what does NIST say about Y?" needs
+    both documents, but one of them can fill the whole top k. For each named document,
+    the best passage for the part of the question that names it ("what does NIST say
+    about Y") is searched within that document; if it is not already included, it
+    replaces the lowest-ranked passage of a document that has more than one. For a
+    single-part question, any passage from the named document is enough (requiring
+    its best passage measured no gain). Questions naming no selected document are
+    unchanged.
+    """
+    named = {
+        d: words
+        for d, name in filenames.items()
+        if (words := name_words(name) & _words_of(question))
+    }
+    result = list(kept)
+    for doc_id, words in named.items():
+        clause = _clause_naming(question, words)
+        if clause == question and any(h.document_id == doc_id for h in result):
+            continue  # single-part question: any passage from the document will do
+        counts: dict[UUID, int] = {}
+        for h in result:
+            counts[h.document_id] = counts.get(h.document_id, 0) + 1
+        best = best_in(doc_id, clause)
+        if best is None or any(h.chunk_id == best.chunk_id for h in result):
+            continue
+        removable = [i for i, h in enumerate(result) if counts[h.document_id] > 1]
+        if not removable:
+            continue
+        result.pop(removable[-1])
+        result.append(best)
+    return result
+
+
+def _words_of(text: str) -> set[str]:
+    return {re.sub(r"\d+$", "", w) for w in re.findall(r"[a-z0-9]+", text.lower())}
+
+
+_CLAUSE_BREAK = re.compile(
+    r"\s*(?:[;?]|,?\s+and\s+(?=(?:what|which|who|how|when|where|why)\b))\s*", re.I
+)
+
+
+def _clause_naming(question: str, words: set[str]) -> str:
+    """The part of a multi-part question that names the document, else the question."""
+    for clause in _CLAUSE_BREAK.split(question):
+        if clause and _words_of(clause) & words:
+            return clause
+    return question
 
 
 def reciprocal_rank_fusion(rankings: list[list[ChunkHit]], k: int = 60) -> list[ChunkHit]:

@@ -100,9 +100,13 @@ class ItemResult:
     strict_recall_at_10: float | None = None
     strict_mrr: float | None = None
     strict_recall_curve: list[float] = field(default_factory=list)  # recall@1..10
+    # Strict recall of exactly the passages the model receives (top_k, after every
+    # retrieval rule, e.g. named-document inclusion).
+    prompt_recall: float | None = None
     outcome: str | None = None
     abstention_reason: str | None = None
     answer: str | None = None
+    not_covered: str | None = None
     cited: list[dict[str, Any]] = field(default_factory=list)
     fact_recall: float | None = None
     citation_precision: float | None = None
@@ -184,6 +188,9 @@ def _parse_args() -> argparse.Namespace:
         "--hybrid", choices=["on", "off"], help="override hybrid (vector + keyword) search"
     )
     parser.add_argument("--model", help="override the Ollama model")
+    parser.add_argument(
+        "--question-first", choices=["on", "off"], help="override the prompt layout"
+    )
     parser.add_argument("--chunk-target", type=int, help="override chunk target tokens")
     parser.add_argument("--chunk-overlap", type=int, help="override chunk overlap tokens")
     return parser.parse_args()
@@ -211,6 +218,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["retrieval_hybrid"] = args.hybrid == "on"
     if args.model:
         update["ollama_model"] = args.model
+    if args.question_first:
+        update["prompt_question_first"] = args.question_first == "on"
     if args.chunk_target:
         update["chunk_target_tokens"] = args.chunk_target
     if args.chunk_overlap is not None:
@@ -341,6 +350,21 @@ def _run_item(
         result.strict_recall_curve = [
             evidence_recall(ranked[:k], strict) for k in range(1, RETRIEVAL_DEPTH + 1)
         ]
+        given = retrieve(
+            repository=repository,
+            embedder=embedder,
+            owner_id=EVAL_OWNER_ID,
+            document_ids=selected,
+            question=item.question,
+            settings=settings.retrieval,
+        )
+        result.prompt_recall = evidence_recall(
+            [
+                Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers), r.hit.text)
+                for r in given.results
+            ],
+            strict,
+        )
 
     if llm is None:
         return result
@@ -366,6 +390,7 @@ def _run_item(
     result.outcome = "abstain" if chat.abstained else ("partial" if chat.partial else "answer")
     result.abstention_reason = chat.abstention_reason
     result.answer = chat.answer
+    result.not_covered = chat.not_covered
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
     result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
@@ -394,6 +419,7 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
         "strict_recall_at_5": mean(r.strict_recall_at_5 for r in answerable),
         "strict_recall_at_10": mean(r.strict_recall_at_10 for r in answerable),
         "strict_mrr": mean(r.strict_mrr for r in answerable),
+        "prompt_recall": mean(r.prompt_recall for r in answerable),
         "strict_recall_curve": [
             mean(r.strict_recall_curve[k] for r in answerable if r.strict_recall_curve)
             for k in range(RETRIEVAL_DEPTH)
@@ -486,6 +512,7 @@ PCT_KEYS = [
     ("strict_recall_at_5", "Strict recall@5 (answer text in passage)"),
     ("strict_recall_at_10", "Strict recall@10"),
     ("strict_mrr", "Strict MRR"),
+    ("prompt_recall", "Strict recall of the passages given to the model"),
     ("fact_recall", "Fact recall"),
     ("citation_precision", "Citation precision"),
     ("citation_evidence_recall", "Citation evidence recall"),
@@ -553,7 +580,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
     misses = [
         r
         for r in results
-        if (r.strict_recall_at_5 is not None and r.strict_recall_at_5 < 1)
+        if (r.prompt_recall is not None and r.prompt_recall < 1)
         or (r.outcome is not None and r.outcome != r.expect)
         or (r.fact_recall is not None and r.fact_recall < 1)
         or r.forbidden_found
@@ -563,8 +590,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         lines += ["", "## Items to look at", ""]
         for r in misses:
             problems = []
-            if r.strict_recall_at_5 is not None and r.strict_recall_at_5 < 1:
-                problems.append(f"strict recall@5 {_fmt(r.strict_recall_at_5)}")
+            if r.prompt_recall is not None and r.prompt_recall < 1:
+                problems.append(f"answer passage given to the model {_fmt(r.prompt_recall)}")
             if r.outcome is not None and r.outcome != r.expect:
                 problems.append(f"expected {r.expect}, got {r.outcome} ({r.abstention_reason})")
             if r.fact_recall is not None and r.fact_recall < 1:

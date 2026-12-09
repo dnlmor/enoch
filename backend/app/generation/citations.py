@@ -58,26 +58,63 @@ def validate_answer(raw: str, sources: list[Source]) -> ValidatedAnswer:
     )
 
 
-_NOT_COVERED_LINE = re.compile(
-    rf"^\s*{re.escape(NOT_COVERED_PREFIX)}\s*(.*)$", re.IGNORECASE | re.MULTILINE
+# The "not covered" note, wherever the model puts it: on its own line (as asked) or at
+# the end of a sentence. It runs to the end of its line.
+_NOT_COVERED_NOTE = re.compile(rf"{re.escape(NOT_COVERED_PREFIX)}[ \t]*([^\n]*)", re.IGNORECASE)
+# A note that says nothing is missing ("none", "N/A", "all parts are covered").
+_EMPTY_NOTE = re.compile(
+    r"^\W*(?:none|nothing|n/?a|not applicable|no parts?|"
+    r"(?:all|every) parts? (?:is|are|was|were) (?:covered|answered))?\W*$",
+    re.IGNORECASE,
 )
 _INLINE_ABSTENTION = re.compile(
     r"\bI couldn['’]t find this in the selected documents\.?", re.IGNORECASE
 )
+# Plain-language admissions that part of the question is not in the sources, e.g.
+# "The group size is not specified in the provided sources."
+_GAP_VERB = (
+    r"(?:specified|mentioned|stated|given|provided|reported|included|available|"
+    r"described|listed|covered|found|indicated)"
+)
+_SOURCE_WORD = r"(?:sources?|documents?|context|provided (?:text|material|information))"
+_GAP_SENTENCE = re.compile(
+    rf"\b(?:is|are|was|were)\s+not\s+{_GAP_VERB}\b[^.!?\n]*\b{_SOURCE_WORD}\b"
+    rf"|\b(?:the\s+)?{_SOURCE_WORD}\s+(?:do|does|did)\s+not\s+"
+    r"(?:mention|specify|state|say|provide|include|contain|give|report|list|describe|cover)\b",
+    re.IGNORECASE,
+)
+# A sentence ends at . ! or ? followed by whitespace or the end, so "0.95" stays whole.
+_SENTENCE = re.compile(r"[^\n]+?(?:[.!?](?=\s|$)|(?=\n)|$)")
 
 
 def _split_partial(text: str) -> tuple[str, bool, str | None]:
-    """Separate the answered part from any "not covered" note.
+    """Separate the answered part from what the sources do not cover.
 
-    Handles both the requested format (a final "Not covered by the documents:"
-    line) and the model dropping the abstention sentence mid-answer.
+    Recognises the requested "Not covered by the documents:" note (on its own line or
+    mid-line), the abstention sentence dropped into an answer, and uncited sentences
+    saying something is not in the sources. A note that names nothing is ignored.
     """
-    not_covered_parts = [m.group(1).strip() for m in _NOT_COVERED_LINE.finditer(text)]
-    partial = bool(not_covered_parts) or bool(_INLINE_ABSTENTION.search(text))
-    text = _NOT_COVERED_LINE.sub("", text)
+    notes = [m.group(1).strip() for m in _NOT_COVERED_NOTE.finditer(text)]
+    notes = [n for n in notes if not _EMPTY_NOTE.match(n)]
+    text = _NOT_COVERED_NOTE.sub("", text)
+    partial = bool(notes) or bool(_INLINE_ABSTENTION.search(text))
     text = _INLINE_ABSTENTION.sub("", text)
+
+    gaps: list[str] = []
+
+    def drop_gap(match: re.Match[str]) -> str:
+        sentence = match.group(0)
+        if _GAP_SENTENCE.search(sentence) and not _cited_ids(sentence):
+            gaps.append(sentence.strip())
+            return ""
+        return sentence
+
+    text = _SENTENCE.sub(drop_gap, text)
+    partial = partial or bool(gaps)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    not_covered = "; ".join(p for p in not_covered_parts if p) or None
+    not_covered = "; ".join(notes or gaps) or None
     return text, partial, not_covered
 
 
