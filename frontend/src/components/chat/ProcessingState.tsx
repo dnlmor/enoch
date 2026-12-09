@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChatStage } from '../../types/api'
+import { CheckIcon, Spinner } from '../ui/Icons'
 
 const STEPS: { stage: ChatStage; label: string }[] = [
   { stage: 'retrieving', label: 'Searching your documents' },
@@ -24,26 +25,31 @@ export function ProcessingState({
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000))
 
   return (
-    <div role="status" aria-live="polite" className="text-sm">
-      <ol className="space-y-1">
+    <div role="status" aria-live="polite" className="text-[13px]">
+      <ol className="space-y-1.5">
         {STEPS.map((step, i) => {
           const state = i < current ? 'done' : i === current ? 'active' : 'todo'
           return (
             <li
               key={step.stage}
-              className={
+              className={`flex items-center gap-2 ${
                 state === 'active'
-                  ? 'font-medium text-stone-900'
+                  ? 'font-medium text-zinc-900'
                   : state === 'done'
-                    ? 'text-stone-500'
-                    : 'text-stone-400'
-              }
+                    ? 'text-zinc-500'
+                    : 'text-zinc-400'
+              }`}
             >
-              <span aria-hidden="true" className="inline-block w-5">
-                {state === 'done' ? '✓' : state === 'active' ? '›' : '·'}
+              <span aria-hidden="true" className="inline-flex size-4 items-center justify-center">
+                {state === 'done' ? (
+                  <CheckIcon width="14" height="14" className="text-emerald-600" />
+                ) : state === 'active' ? (
+                  <Spinner />
+                ) : (
+                  <span className="size-1.5 rounded-full bg-zinc-300" />
+                )}
               </span>
               {step.label}
-              {state === 'active' ? '…' : ''}
               <span className="sr-only">
                 {state === 'done' ? ' (done)' : state === 'active' ? ' (in progress)' : ''}
               </span>
@@ -51,7 +57,9 @@ export function ProcessingState({
           )
         })}
       </ol>
-      <p className="mt-2 text-xs text-stone-500">{seconds}s · runs locally on your Mac</p>
+      <p className="mt-2.5 pl-6 text-xs text-zinc-400 tabular-nums">
+        {seconds}s · runs locally on your Mac
+      </p>
     </div>
   )
 }

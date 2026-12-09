@@ -28,3 +28,27 @@ def test_clean_normalises_whitespace_but_keeps_paragraphs():
 def test_clean_keeps_numbers_symbols_and_hyphens():
     raw = "Revenue: €1,250.50 (+3.2%) — well-\nknown"
     assert clean_text(raw) == "Revenue: €1,250.50 (+3.2%) — well-\nknown"
+
+
+def test_pdfium_is_safe_under_concurrent_validation_and_parsing():
+    """Regression: simultaneous uploads crashed the process (PDFium is not thread-safe)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.ingestion.validation import validate_pdf
+
+    pdfs = [make_pdf([f"Document {i} page one.", f"Document {i} page two."]) for i in range(8)]
+
+    def work(data: bytes) -> int:
+        for _ in range(15):
+            validate_pdf(
+                data,
+                filename="d.pdf",
+                content_type="application/pdf",
+                max_bytes=10**7,
+                max_pages=10,
+            )
+            parse_pdf(data)
+        return len(parse_pdf(data).pages)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert list(pool.map(work, pdfs)) == [2] * 8

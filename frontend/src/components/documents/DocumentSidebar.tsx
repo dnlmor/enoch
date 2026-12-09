@@ -2,6 +2,7 @@ import type { DocumentInfo } from '../../types/api'
 import { ErrorBanner } from '../ui/ErrorBanner'
 import { DocumentList } from './DocumentList'
 import { DocumentUpload } from './DocumentUpload'
+import { StorageMeter } from './StorageMeter'
 
 interface DocumentSidebarProps {
   documents: DocumentInfo[] | undefined
@@ -15,27 +16,32 @@ interface DocumentSidebarProps {
 export function DocumentSidebar(props: DocumentSidebarProps) {
   const readyCount = props.documents?.filter((d) => d.status === 'ready').length ?? 0
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <DocumentUpload />
-      <section aria-labelledby="documents-heading" className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mb-2 flex items-baseline justify-between">
-          <h2 id="documents-heading" className="text-sm font-semibold text-stone-900">
-            Documents
+      <section
+        aria-labelledby="documents-heading"
+        className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2"
+      >
+        <div className="mb-1 flex items-baseline justify-between px-1">
+          <h2 id="documents-heading" className="text-xs font-medium text-zinc-500">
+            Library
           </h2>
           {readyCount > 0 && (
-            <span className="text-xs text-stone-500">
+            <span className="text-xs text-zinc-400 tabular-nums">
               {props.selectedIds.size} of {readyCount} selected
             </span>
           )}
         </div>
         {props.loadError ? (
-          <ErrorBanner
-            title="Could not load documents"
-            message={props.loadError.message}
-            onRetry={props.onRetry}
-          />
+          <div className="px-1">
+            <ErrorBanner
+              title="Could not load documents"
+              message={props.loadError.message}
+              onRetry={props.onRetry}
+            />
+          </div>
         ) : props.documents === undefined ? (
-          <p className="text-sm text-stone-500">Loading…</p>
+          <p className="px-1 text-zinc-500">Loading…</p>
         ) : (
           <DocumentList
             documents={props.documents}
@@ -45,6 +51,7 @@ export function DocumentSidebar(props: DocumentSidebarProps) {
           />
         )}
       </section>
+      {props.documents !== undefined && <StorageMeter documents={props.documents} />}
     </div>
   )
 }

@@ -1,21 +1,32 @@
 import type { DocumentStatus } from '../../types/api'
+import { Spinner } from '../ui/Icons'
 
-const STYLES: Record<DocumentStatus, { label: string; icon: string; className: string }> = {
-  uploaded: { label: 'Queued', icon: '◌', className: 'bg-stone-100 text-stone-700' },
-  processing: { label: 'Processing', icon: '◐', className: 'bg-amber-50 text-amber-800' },
-  ready: { label: 'Ready', icon: '●', className: 'bg-emerald-50 text-emerald-800' },
-  failed: { label: 'Failed', icon: '✕', className: 'bg-red-50 text-red-800' },
+const LABELS: Record<DocumentStatus, string> = {
+  uploaded: 'Queued',
+  processing: 'Processing',
+  ready: 'Ready',
+  failed: 'Failed',
 }
 
 /** Status is always written out, never shown by colour alone. */
 export function DocumentStatusBadge({ status }: { status: DocumentStatus }) {
-  const style = STYLES[status]
+  if (status === 'uploaded' || status === 'processing') {
+    return (
+      <span className="inline-flex items-center gap-1 text-accent">
+        <Spinner className="size-3" />
+        {LABELS[status]}
+      </span>
+    )
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs ${style.className}`}
+      className={`inline-flex items-center gap-1 ${status === 'failed' ? 'text-red-700' : 'text-zinc-500'}`}
     >
-      <span aria-hidden="true">{style.icon}</span>
-      {style.label}
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full ${status === 'failed' ? 'bg-red-500' : 'bg-emerald-500'}`}
+      />
+      {LABELS[status]}
     </span>
   )
 }

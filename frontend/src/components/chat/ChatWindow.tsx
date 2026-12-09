@@ -56,7 +56,7 @@ export function ChatWindow({ selectedIds, hasReadyDocuments }: ChatWindowProps) 
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-6">
+      <div className="flex-1 overflow-y-auto px-4 pt-6 pb-2">
         <div className="mx-auto max-w-3xl space-y-8">
           {turns.length === 0 &&
             (!hasReadyDocuments ? (
@@ -65,17 +65,18 @@ export function ChatWindow({ selectedIds, hasReadyDocuments }: ChatWindowProps) 
               </EmptyState>
             ) : selectedIds.length === 0 ? (
               <EmptyState title="Select the documents to search">
-                Tick one or more documents in the sidebar.
+                Tick one or more documents in the library on the left.
               </EmptyState>
             ) : (
               <EmptyState title="Ask a question about your documents">
-                <ul className="mt-3 space-y-1">
+                <p>Answers cite the exact pages they come from.</p>
+                <ul className="mt-5 flex flex-wrap justify-center gap-2">
                   {SAMPLE_QUESTIONS.map((q) => (
                     <li key={q}>
                       <button
                         type="button"
                         onClick={() => ask(q)}
-                        className="text-stone-700 underline decoration-stone-300 underline-offset-4 hover:decoration-stone-700"
+                        className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-[13px] text-zinc-700 hover:border-accent-line hover:bg-accent-soft hover:text-accent"
                       >
                         {q}
                       </button>
@@ -93,6 +94,7 @@ export function ChatWindow({ selectedIds, hasReadyDocuments }: ChatWindowProps) 
       <ChatInput
         disabled={busy || disabledReason !== undefined}
         disabledReason={disabledReason}
+        documentCount={selectedIds.length}
         onSubmit={ask}
       />
     </div>

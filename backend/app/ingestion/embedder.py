@@ -39,7 +39,9 @@ class SentenceTransformerEmbedder:
         self.model_name = model_name
         self._batch_size = batch_size
         self._model: Any = None
-        self._lock = threading.Lock()
+        # Re-entrant: count_tokens/encode load the model under the same lock.
+        # The tokenizer and model are shared by background tasks and warm-up.
+        self._lock = threading.RLock()
 
     def _load(self) -> Any:
         with self._lock:
@@ -71,7 +73,8 @@ class SentenceTransformerEmbedder:
 
     def count_tokens(self, text: str) -> int:
         tokenizer = self._load().tokenizer
-        return len(tokenizer(text, add_special_tokens=False)["input_ids"])
+        with self._lock:
+            return len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         model = self._load()

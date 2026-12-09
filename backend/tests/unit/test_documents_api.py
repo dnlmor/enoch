@@ -9,6 +9,7 @@ from app.api.dependencies import (
     get_owner_id,
     get_storage,
 )
+from app.core.config import get_settings
 from app.main import app
 from tests.fakes import FakeEmbedder, InMemoryDocumentRepository, InMemoryStorage
 from tests.fixtures.pdf_factory import make_pdf
@@ -106,7 +107,7 @@ def test_upload_rejects_bad_files(ctx, data, name, ctype, status, code):
 
 def test_upload_over_limit_is_rejected_before_reading(ctx, monkeypatch):
     client, _, _ = ctx
-    big = b"%PDF-" + b"0" * (21 * 1024 * 1024)
+    big = b"%PDF-" + b"0" * (get_settings().max_upload_bytes + 1024 * 1024)
     response = upload(client, big)
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "file_too_large"

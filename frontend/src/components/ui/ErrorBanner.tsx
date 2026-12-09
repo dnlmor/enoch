@@ -7,19 +7,16 @@ interface ErrorBannerProps {
 
 export function ErrorBanner({ title, message, onRetry, onDismiss }: ErrorBannerProps) {
   return (
-    <div
-      role="alert"
-      className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
-    >
-      <p className="font-medium">{title}</p>
-      <p className="mt-0.5 text-red-800">{message}</p>
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50/60 px-3 py-2.5">
+      <p className="font-medium text-red-900">{title}</p>
+      <p className="mt-0.5 text-[13px] text-red-800">{message}</p>
       {(onRetry || onDismiss) && (
-        <div className="mt-2 flex gap-3">
+        <div className="mt-2 flex gap-2">
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="font-medium underline underline-offset-2"
+              className="h-7 rounded-md border border-red-200 bg-white px-2.5 text-xs font-medium text-red-900 hover:bg-red-50"
             >
               Try again
             </button>
@@ -28,7 +25,7 @@ export function ErrorBanner({ title, message, onRetry, onDismiss }: ErrorBannerP
             <button
               type="button"
               onClick={onDismiss}
-              className="text-red-800 underline underline-offset-2"
+              className="h-7 rounded-md px-2.5 text-xs text-red-800 hover:bg-red-100"
             >
               Dismiss
             </button>

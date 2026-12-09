@@ -22,6 +22,18 @@ describe('ChatMessage', () => {
     expect(screen.getByText(/fastest-growing region at 17.1%/)).toBeInTheDocument()
   })
 
+  it('keeps adjacent markers as separate, spaced links', () => {
+    const response = { ...ANSWER, answer: 'Both regions grew [S1][S2] in 2025.' }
+    render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
+
+    const one = screen.getByRole('link', { name: 'Source 1' })
+    const two = screen.getByRole('link', { name: 'Source 2' })
+    expect(one.parentElement).toBe(two.parentElement)
+    expect(one.parentElement).toHaveClass('gap-0.5')
+    expect(one).toHaveTextContent('1')
+    expect(two).toHaveTextContent('2')
+  })
+
   it('shows abstentions as a calm, normal answer', () => {
     const response = { ...ANSWER, abstained: true, answer: 'x', citations: [] }
     render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)

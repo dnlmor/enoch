@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type DragEvent } from 'react'
+import { DOCUMENTS_KEY } from '../../hooks/useDocuments'
 import { checkPdf, MAX_UPLOAD_MB } from '../../lib/files'
 import { ApiError, uploadDocument } from '../../services/api'
-import { DOCUMENTS_KEY } from '../../hooks/useDocuments'
+import { PlusIcon, Spinner } from '../ui/Icons'
 
 export function DocumentUpload() {
   const queryClient = useQueryClient()
@@ -35,7 +36,7 @@ export function DocumentUpload() {
   }
 
   return (
-    <div>
+    <div className="px-3 pt-3">
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -43,19 +44,22 @@ export function DocumentUpload() {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`rounded-lg border border-dashed p-4 text-center text-sm transition-colors ${
-          dragging ? 'border-stone-500 bg-stone-100' : 'border-stone-300 bg-white'
+        className={`rounded-lg border border-dashed px-3 py-3 transition-colors ${
+          dragging ? 'border-accent bg-accent-soft' : 'border-zinc-300 bg-white'
         }`}
       >
-        <p className="text-stone-700">Drop PDFs here, or</p>
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={upload.isPending}
-          className="mt-2 rounded-md bg-stone-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3 text-[13px] font-medium text-white hover:bg-zinc-700 disabled:opacity-60"
         >
-          {upload.isPending ? 'Uploading…' : 'Choose files'}
+          {upload.isPending ? <Spinner className="border-zinc-500" /> : <PlusIcon />}
+          {upload.isPending ? 'Uploading…' : 'Upload PDF'}
         </button>
+        <p className="mt-2 text-center text-xs text-zinc-500">
+          or drop files here · text PDFs up to {MAX_UPLOAD_MB} MB
+        </p>
         <input
           ref={inputRef}
           type="file"
@@ -68,10 +72,9 @@ export function DocumentUpload() {
             e.target.value = ''
           }}
         />
-        <p className="mt-2 text-xs text-stone-500">Text-based PDFs, up to {MAX_UPLOAD_MB} MB</p>
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-xs text-red-700">
           {error}
         </p>
       )}

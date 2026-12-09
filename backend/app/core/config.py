@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     local_owner_id: UUID = UUID("00000000-0000-4000-8000-000000000001")
 
     upload_dir: Path = BACKEND_DIR / "storage" / "uploads"
-    max_upload_mb: int = Field(default=20, gt=0, le=100)
+    max_upload_mb: int = Field(default=50, gt=0, le=100)
     max_pdf_pages: int = Field(default=300, gt=0, le=2000)
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"

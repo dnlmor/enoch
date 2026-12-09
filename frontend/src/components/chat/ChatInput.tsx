@@ -1,14 +1,32 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { isApplePlatform } from '../../lib/files'
+import { ArrowUpIcon, Kbd } from '../ui/Icons'
 
 interface ChatInputProps {
   disabled: boolean
   disabledReason?: string
+  /** Number of documents that will be searched, shown in the placeholder. */
+  documentCount?: number
   onSubmit: (question: string) => void
 }
 
-export function ChatInput({ disabled, disabledReason, onSubmit }: ChatInputProps) {
+export function ChatInput({ disabled, disabledReason, documentCount, onSubmit }: ChatInputProps) {
   const [value, setValue] = useState('')
+  const boxRef = useRef<HTMLTextAreaElement>(null)
   const canSend = !disabled && value.trim().length > 0
+  const mod = isApplePlatform() ? '⌘' : 'Ctrl'
+
+  // ⌘K / Ctrl+K focuses the question box from anywhere.
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        boxRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   function submit(event?: FormEvent) {
     event?.preventDefault()
@@ -21,31 +39,55 @@ export function ChatInput({ disabled, disabledReason, onSubmit }: ChatInputProps
     if (event.key === 'Enter' && !event.shiftKey) submit(event)
   }
 
+  const placeholder =
+    disabled && disabledReason
+      ? disabledReason
+      : documentCount
+        ? `Ask about ${documentCount === 1 ? '1 document' : `${documentCount} documents`}…`
+        : 'Ask about your documents…'
+
   return (
-    <form onSubmit={submit} className="border-t border-stone-200 bg-white p-3">
-      <div className="flex items-end gap-2">
+    <form onSubmit={submit} className="px-4 pt-2 pb-4">
+      <div className="mx-auto max-w-3xl rounded-xl border border-zinc-200 bg-white shadow-[0_1px_3px_rgb(0_0_0/0.05)] focus-within:border-accent-line focus-within:shadow-[0_0_0_3px_var(--color-accent-soft)]">
         <label htmlFor="question" className="sr-only">
           Ask a question about your documents
         </label>
         <textarea
+          ref={boxRef}
           id="question"
           rows={2}
           maxLength={2000}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={disabled && disabledReason ? disabledReason : 'Ask about your documents…'}
-          className="min-h-[2.75rem] flex-1 resize-none rounded-lg border border-stone-300 px-3 py-2 text-stone-900 placeholder:text-stone-400 focus:border-stone-500 focus:outline-none"
+          placeholder={placeholder}
+          className="block w-full resize-none rounded-t-xl bg-transparent px-3.5 pt-3 pb-1 text-[14.5px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
         />
-        <button
-          type="submit"
-          disabled={!canSend}
-          className="rounded-lg bg-stone-900 px-4 py-2 font-medium text-white hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Ask
-        </button>
+        <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
+          <p className="hidden items-center gap-3 text-xs text-zinc-400 sm:flex">
+            <span className="inline-flex items-center gap-1">
+              <Kbd>↵</Kbd> send
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>⇧</Kbd>
+              <Kbd>↵</Kbd> new line
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Kbd>{mod}</Kbd>
+              <Kbd>K</Kbd> focus
+            </span>
+          </p>
+          <button
+            type="submit"
+            disabled={!canSend}
+            aria-label="Ask"
+            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+          >
+            Ask
+            <ArrowUpIcon width="14" height="14" />
+          </button>
+        </div>
       </div>
-      <p className="mt-1 text-xs text-stone-500">Enter to send · Shift+Enter for a new line</p>
     </form>
   )
 }

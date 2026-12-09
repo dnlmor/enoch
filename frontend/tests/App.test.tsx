@@ -24,7 +24,13 @@ describe('App', () => {
     // Ready documents are selected automatically.
     const checkbox = await screen.findByRole('checkbox', { name: 'report.pdf' })
     await waitFor(() => expect(checkbox).toBeChecked())
-    expect(screen.getByText('Database: ready')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'System status' })).toHaveTextContent(
+      'Database: ready',
+    )
+    expect(screen.getByRole('meter', { name: 'Storage' })).toHaveAttribute(
+      'aria-valuetext',
+      '183 KB of 20 MB used',
+    )
 
     fireEvent.change(screen.getByLabelText('Ask a question about your documents'), {
       target: { value: 'Which region grew fastest?' },

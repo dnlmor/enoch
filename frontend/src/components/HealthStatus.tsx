@@ -2,19 +2,18 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchHealth } from '../services/api'
 import type { DependencyStatus } from '../types/api'
 
-function Pill({ label, status }: { label: string; status: DependencyStatus | 'unknown' }) {
-  const ok = status === 'ok'
-  const text = status === 'unknown' ? 'checking' : ok ? 'ready' : 'unavailable'
+function Indicator({ label, status }: { label: string; status: DependencyStatus | 'unknown' }) {
+  const text = status === 'unknown' ? 'checking' : status === 'ok' ? 'ready' : 'unavailable'
+  const dot =
+    status === 'ok' ? 'bg-emerald-500' : status === 'unknown' ? 'bg-zinc-300' : 'bg-red-500'
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${
-        ok
-          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-          : 'border-stone-200 bg-white text-stone-700'
-      }`}
-    >
-      <span aria-hidden="true">{ok ? '●' : '○'}</span>
-      {label}: {text}
+    <span className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-zinc-600">
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${dot}`} />
+      <span>
+        {label}
+        <span className="sr-only">: {text}</span>
+      </span>
+      {status !== 'ok' && <span className="text-zinc-400">{text}</span>}
     </span>
   )
 }
@@ -30,16 +29,18 @@ export function HealthStatus() {
 
   if (isError) {
     return (
-      <p role="status" className="text-xs text-red-700">
-        Backend unreachable — start it with <code>make dev-backend</code>
+      <p role="status" className="flex items-center gap-1.5 text-xs text-red-700">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-red-500" />
+        Backend unreachable. Start it with{' '}
+        <code className="rounded bg-red-50 px-1 font-mono">make dev-backend</code>
       </p>
     )
   }
   const deps = data?.dependencies
   return (
-    <div role="status" aria-label="System status" className="flex flex-wrap gap-2">
-      <Pill label="Database" status={isPending ? 'unknown' : (deps?.database ?? 'error')} />
-      <Pill label="Language model" status={isPending ? 'unknown' : (deps?.llm ?? 'error')} />
+    <div role="status" aria-label="System status" className="flex items-center">
+      <Indicator label="Database" status={isPending ? 'unknown' : (deps?.database ?? 'error')} />
+      <Indicator label="Model" status={isPending ? 'unknown' : (deps?.llm ?? 'error')} />
     </div>
   )
 }

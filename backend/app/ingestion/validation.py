@@ -13,6 +13,7 @@ from app.core.errors import (
     TooManyPagesError,
     UnsupportedFileTypeError,
 )
+from app.ingestion.pdfium_lock import PDFIUM_LOCK
 
 PDF_MAGIC = b"%PDF-"
 ALLOWED_CONTENT_TYPES = {"application/pdf", "application/x-pdf", "application/octet-stream"}
@@ -58,14 +59,15 @@ def validate_pdf(
     if not data.startswith(PDF_MAGIC):
         raise UnsupportedFileTypeError()
 
-    try:
-        pdf = pdfium.PdfDocument(data)
-    except pdfium.PdfiumError as exc:
-        raise InvalidPdfError() from exc
-    try:
-        page_count = len(pdf)
-    finally:
-        pdf.close()
+    with PDFIUM_LOCK:
+        try:
+            pdf = pdfium.PdfDocument(data)
+        except pdfium.PdfiumError as exc:
+            raise InvalidPdfError() from exc
+        try:
+            page_count = len(pdf)
+        finally:
+            pdf.close()
 
     if page_count == 0:
         raise InvalidPdfError("The PDF has no pages.")

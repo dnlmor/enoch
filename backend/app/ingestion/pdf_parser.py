@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import pypdfium2 as pdfium
 
+from app.ingestion.pdfium_lock import PDFIUM_LOCK
+
 
 @dataclass(frozen=True)
 class PageText:
@@ -19,6 +21,11 @@ class ParsedPdf:
 
 
 def parse_pdf(data: bytes) -> ParsedPdf:
+    with PDFIUM_LOCK:
+        return _parse(data)
+
+
+def _parse(data: bytes) -> ParsedPdf:
     pdf = pdfium.PdfDocument(data)
     try:
         pages: list[PageText] = []
