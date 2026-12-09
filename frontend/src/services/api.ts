@@ -1,12 +1,112 @@
-import type { HealthResponse } from '../types/health'
+import type {
+  ApiErrorBody,
+  ChatResponse,
+  ChatStage,
+  DocumentInfo,
+  HealthResponse,
+} from '../types/api'
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1'
 
-export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const response = await fetch(`${API_BASE_URL}/health`, { signal })
-  if (!response.ok) {
-    throw new Error(`Health check failed with HTTP ${response.status}`)
+/** An error with the backend's stable code, safe to show to users. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details?: Record<string, unknown>
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = body.code
+    this.details = body.details
   }
-  return (await response.json()) as HealthResponse
+}
+
+const NETWORK_ERROR: ApiErrorBody = {
+  code: 'network_error',
+  message: 'Cannot reach the Enoch API. Is the backend running on port 8000?',
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, init)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    throw new ApiError(0, NETWORK_ERROR)
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: ApiErrorBody } | null
+    throw new ApiError(
+      response.status,
+      body?.error ?? { code: 'http_error', message: `Request failed (HTTP ${response.status}).` },
+    )
+  }
+  return response
+}
+
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return (await request('/health', { signal })).json() as Promise<HealthResponse>
+}
+
+export async function listDocuments(): Promise<DocumentInfo[]> {
+  const body = (await (await request('/documents')).json()) as { documents: DocumentInfo[] }
+  return body.documents
+}
+
+export async function uploadDocument(file: File): Promise<DocumentInfo> {
+  const form = new FormData()
+  form.append('file', file)
+  return (
+    await request('/documents', { method: 'POST', body: form })
+  ).json() as Promise<DocumentInfo>
+}
+
+export async function deleteDocument(id: string): Promise<void> {
+  await request(`/documents/${id}`, { method: 'DELETE' })
+}
+
+type StageEvent =
+  | { type: 'stage'; stage: ChatStage }
+  | { type: 'result'; data: ChatResponse }
+  | { type: 'error'; status: number; error: ApiErrorBody }
+
+/**
+ * Asks a question and reports each backend stage as it really starts.
+ * The answer only arrives after citation validation (no unverified text).
+ */
+export async function askQuestion(
+  question: string,
+  documentIds: string[],
+  onStage: (stage: ChatStage) => void,
+  signal?: AbortSignal,
+): Promise<ChatResponse> {
+  const response = await request('/chat/stages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ question, document_ids: documentIds }),
+    signal,
+  })
+  if (!response.body) throw new ApiError(0, NETWORK_ERROR)
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    buffer += decoder.decode(value, { stream: !done })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (!line.trim()) continue
+      const event = JSON.parse(line) as StageEvent
+      if (event.type === 'stage') onStage(event.stage)
+      else if (event.type === 'result') return event.data
+      else throw new ApiError(event.status, event.error)
+    }
+    if (done) break
+  }
+  throw new ApiError(0, { code: 'incomplete_response', message: 'The answer was interrupted.' })
 }

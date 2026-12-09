@@ -1,64 +1,45 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { fetchHealth } from '../services/api'
-import type { DependencyStatus, HealthResponse } from '../types/health'
+import type { DependencyStatus } from '../types/api'
 
-type State =
-  { kind: 'loading' } | { kind: 'ready'; health: HealthResponse } | { kind: 'unreachable' }
-
-const LABELS: Record<keyof HealthResponse['dependencies'], string> = {
-  database: 'Database',
-  llm: 'Language model',
-}
-
-function StatusRow({ label, status }: { label: string; status: DependencyStatus }) {
+function Pill({ label, status }: { label: string; status: DependencyStatus | 'unknown' }) {
   const ok = status === 'ok'
+  const text = status === 'unknown' ? 'checking' : ok ? 'ready' : 'unavailable'
   return (
-    <li className="flex items-center justify-between py-2">
-      <span className="text-stone-700">{label}</span>
-      <span className={ok ? 'font-medium text-emerald-700' : 'font-medium text-red-700'}>
-        {ok ? '● Connected' : '○ Unavailable'}
-      </span>
-    </li>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${
+        ok
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          : 'border-stone-200 bg-white text-stone-700'
+      }`}
+    >
+      <span aria-hidden="true">{ok ? '●' : '○'}</span>
+      {label}: {text}
+    </span>
   )
 }
 
+/** Compact backend status for the header. Re-checked every 30 s. */
 export function HealthStatus() {
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const { data, isError, isPending } = useQuery({
+    queryKey: ['health'],
+    queryFn: ({ signal }) => fetchHealth(signal),
+    refetchInterval: 30_000,
+    retry: false,
+  })
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchHealth(controller.signal)
-      .then((health) => setState({ kind: 'ready', health }))
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        setState({ kind: 'unreachable' })
-      })
-    return () => controller.abort()
-  }, [])
-
-  if (state.kind === 'loading') {
-    return <p className="text-stone-500">Checking backend…</p>
-  }
-
-  if (state.kind === 'unreachable') {
+  if (isError) {
     return (
-      <p role="alert" className="text-red-700">
-        Backend unreachable. Is the API running on port 8000?
+      <p role="status" className="text-xs text-red-700">
+        Backend unreachable — start it with <code>make dev-backend</code>
       </p>
     )
   }
-
-  const { health } = state
+  const deps = data?.dependencies
   return (
-    <section aria-label="System status">
-      <p className="mb-2 text-sm text-stone-500">
-        API v{health.version} — {health.status === 'ok' ? 'all systems ready' : 'degraded'}
-      </p>
-      <ul className="divide-y divide-stone-200">
-        {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((key) => (
-          <StatusRow key={key} label={LABELS[key]} status={health.dependencies[key]} />
-        ))}
-      </ul>
-    </section>
+    <div role="status" aria-label="System status" className="flex flex-wrap gap-2">
+      <Pill label="Database" status={isPending ? 'unknown' : (deps?.database ?? 'error')} />
+      <Pill label="Language model" status={isPending ? 'unknown' : (deps?.llm ?? 'error')} />
+    </div>
   )
 }

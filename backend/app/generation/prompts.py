@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from app.db.documents import ChunkHit
 
 ABSTENTION_MESSAGE = "I couldn't find this in the selected documents."
+NOT_COVERED_PREFIX = "Not covered by the documents:"
 
 SYSTEM_PROMPT = f"""You are Enoch, an assistant that answers questions using ONLY the \
 document sources provided in the user's message.
@@ -20,9 +21,12 @@ brackets, for example [S1] or [S2][S3]. Only use identifiers that appear in the 
 4. Never invent facts, quotations, page numbers or source identifiers.
 5. If you make an inference that the sources do not state directly, say that it is an \
 inference.
-6. If the sources do not contain enough information to answer, reply with exactly this \
-sentence and nothing else: {ABSTENTION_MESSAGE}
-7. Answer clearly and concisely, in English."""
+6. If the sources do not contain enough information to answer any part of the question, \
+reply with exactly this sentence and nothing else: {ABSTENTION_MESSAGE}
+7. If the sources answer only some parts of the question, answer those parts with \
+citations, then end with one final line that starts with "{NOT_COVERED_PREFIX}" followed \
+by the parts you could not answer. Do not guess the missing parts.
+8. Answer clearly and concisely, in English."""
 
 # Text inside a document must not be able to forge our structure or citations.
 _FORGED_MARKER = re.compile(r"\[\s*S\s*(\d+)\s*\]", re.IGNORECASE)

@@ -145,3 +145,78 @@ def test_chat_enforces_the_same_selection_rules_as_search(ctx):
     )
     assert ask(client, "q", []).json()["error"]["code"] == "no_documents_selected"
     assert ask(client, "q", [str(foreign.id)]).status_code == 404
+
+
+def read_events(response):
+    import json
+
+    return [json.loads(line) for line in response.iter_lines() if line]
+
+
+def test_stage_endpoint_reports_real_stages_then_the_verified_result(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = "Plants use sunlight [S1]."
+
+    with client.stream(
+        "POST", "/api/v1/chat/stages", json={"question": "Sunlight?", "document_ids": [doc]}
+    ) as response:
+        assert response.headers["content-type"].startswith("application/x-ndjson")
+        events = read_events(response)
+
+    assert [e["stage"] for e in events if e["type"] == "stage"] == [
+        "retrieving",
+        "generating",
+        "validating",
+    ]
+    assert events[-1]["type"] == "result"
+    assert events[-1]["data"]["answer"] == "Plants use sunlight [S1]."
+
+
+def test_stage_endpoint_skips_generation_when_nothing_is_relevant(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"retrieval_max_distance": 0.01}
+    )
+    try:
+        with client.stream(
+            "POST", "/api/v1/chat/stages", json={"question": "castles", "document_ids": [doc]}
+        ) as response:
+            events = read_events(response)
+    finally:
+        del app.dependency_overrides[get_settings]
+
+    assert [e.get("stage") for e in events if e["type"] == "stage"] == ["retrieving"]
+    assert events[-1]["data"]["abstained"] is True and llm.calls == []
+
+
+def test_stage_endpoint_reports_errors_as_events(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.error = LLMUnavailableError("The language model (Ollama) is not reachable.")
+
+    with client.stream(
+        "POST", "/api/v1/chat/stages", json={"question": "Sunlight?", "document_ids": [doc]}
+    ) as response:
+        events = read_events(response)
+
+    assert events[-1] == {
+        "type": "error",
+        "status": 503,
+        "error": {
+            "code": "llm_unavailable",
+            "message": "The language model (Ollama) is not reachable.",
+        },
+    }
+
+
+def test_partial_answers_are_flagged_in_the_response(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = "Roots absorb water [S1].\nNot covered by the documents: how leaves change colour."
+
+    body = ask(client, "What do roots do and why do leaves change colour?", [doc]).json()
+
+    assert (body["abstained"], body["partial"]) == (False, True)
+    assert body["not_covered"] == "how leaves change colour."

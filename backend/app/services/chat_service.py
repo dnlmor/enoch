@@ -2,7 +2,9 @@
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from app.db.documents import DocumentRepository
@@ -20,11 +22,17 @@ PROMPT_OVERHEAD_TOKENS = 450
 TOKENIZER_SAFETY_FACTOR = 1.25
 
 
+Stage = Literal["retrieving", "generating", "validating"]
+StageCallback = Callable[[Stage], None]
+
+
 @dataclass(frozen=True)
 class ChatResult:
     answer: str
     abstained: bool
     abstention_reason: str | None
+    partial: bool
+    not_covered: str | None
     citations: list[Source]
     sources_in_prompt: int
     retrieval: RetrievalResult
@@ -50,8 +58,12 @@ def answer_question(
     retrieval_settings: RetrievalSettings,
     options: GenerationOptions,
     log_model_output: bool = False,
+    on_stage: StageCallback | None = None,
 ) -> ChatResult:
+    """`on_stage` is called as each real stage begins (used for UI progress)."""
+    notify = on_stage or (lambda _stage: None)
     started = time.perf_counter()
+    notify("retrieving")
     retrieval = retrieve(
         repository=repository,
         embedder=embedder,
@@ -66,12 +78,23 @@ def answer_question(
     budget = context_budget(options, embedder.count_tokens(question))
     sources = select_sources(hits, embedder.count_tokens, budget)
 
-    def result(answer, abstained, reason, cited, prompt_tokens=None, completion_tokens=None):
+    def result(
+        answer,
+        abstained,
+        reason,
+        cited,
+        prompt_tokens=None,
+        completion_tokens=None,
+        partial=False,
+        not_covered=None,
+    ):
         done = time.perf_counter()
         return ChatResult(
             answer=answer,
             abstained=abstained,
             abstention_reason=reason,
+            partial=partial,
+            not_covered=not_covered,
             citations=cited,
             sources_in_prompt=len(sources),
             retrieval=retrieval,
@@ -90,7 +113,9 @@ def answer_question(
         logger.info("Abstained before generation: no usable sources")
         return result(ABSTENTION_MESSAGE, True, "no_relevant_sources", [])
 
+    notify("generating")
     response = llm.chat(build_messages(question, sources), options)
+    notify("validating")
     validated = validate_answer(response.text, sources)
 
     if validated.abstained and validated.reason != "model_abstained":
@@ -103,6 +128,8 @@ def answer_question(
         validated.cited,
         response.prompt_tokens,
         response.completion_tokens,
+        partial=validated.partial,
+        not_covered=validated.not_covered,
     )
 
 

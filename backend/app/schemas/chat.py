@@ -45,6 +45,8 @@ class ChatResponse(BaseModel):
     answer: str
     abstained: bool
     abstention_reason: str | None
+    partial: bool
+    not_covered: str | None
     citations: list[Citation]
     model: str
     retrieval: RetrievalInfo
@@ -57,6 +59,8 @@ class ChatResponse(BaseModel):
             answer=r.answer,
             abstained=r.abstained,
             abstention_reason=r.abstention_reason,
+            partial=r.partial,
+            not_covered=r.not_covered,
             citations=[
                 Citation(
                     source_id=s.source_id,
