@@ -132,3 +132,44 @@ def test_unknown_and_malformed_ids(ctx):
     client, _, _ = ctx
     assert client.get(f"/api/v1/documents/{uuid4()}").status_code == 404
     assert client.get("/api/v1/documents/not-a-uuid").status_code == 422
+
+
+def test_upload_that_would_overfill_the_library_is_refused(ctx):
+    client, repo, storage = ctx
+    limit = get_settings().max_library_bytes
+    repo.create(
+        owner_id=OWNER,
+        filename="big.pdf",
+        storage_key=f"{OWNER}/{uuid4()}.pdf",
+        sha256="9" * 64,
+        size_bytes=limit - 100,
+        page_count=1,
+    )
+
+    response = upload(client, make_pdf(["This file does not fit in the library."]))
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "library_full"
+    assert error["details"]["limit_bytes"] == limit
+    assert "Delete a document" in error["message"]
+    assert storage.files == {}  # nothing was written for the refused file
+    assert len(repo.docs) == 1
+
+
+def test_deleting_a_document_frees_library_space(ctx):
+    client, repo, _ = ctx
+    limit = get_settings().max_library_bytes
+    big = repo.create(
+        owner_id=OWNER,
+        filename="big.pdf",
+        storage_key=f"{OWNER}/{uuid4()}.pdf",
+        sha256="9" * 64,
+        size_bytes=limit,
+        page_count=1,
+    )
+    data = make_pdf(["Room is made by deleting a document."])
+    assert upload(client, data).status_code == 409
+
+    repo.delete(OWNER, big.id)
+    assert upload(client, data).status_code == 202

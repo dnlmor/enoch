@@ -14,10 +14,11 @@ interface DocumentSidebarProps {
 }
 
 export function DocumentSidebar(props: DocumentSidebarProps) {
+  const usedBytes = props.documents?.reduce((sum, d) => sum + d.size_bytes, 0) ?? 0
   const readyCount = props.documents?.filter((d) => d.status === 'ready').length ?? 0
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <DocumentUpload />
+      <DocumentUpload usedBytes={usedBytes} />
       <section
         aria-labelledby="documents-heading"
         className="min-h-0 flex-1 overflow-y-auto px-2 pt-4 pb-2"

@@ -61,6 +61,22 @@ class DuplicateDocumentError(AppError):
     message = "This file has already been uploaded."
 
 
+class LibraryFullError(AppError):
+    status_code = 409
+    code = "library_full"
+    message = "Your library is full. Delete a document to make room."
+
+    def __init__(self, *, used_bytes: int, file_bytes: int, limit_bytes: int) -> None:
+        mb = 1024 * 1024
+        super().__init__(
+            f"Your library is full: {used_bytes / mb:.1f} MB of {limit_bytes // mb} MB is used "
+            f"and this file is {file_bytes / mb:.1f} MB. Delete a document to make room.",
+            used_bytes=used_bytes,
+            file_bytes=file_bytes,
+            limit_bytes=limit_bytes,
+        )
+
+
 class NoDocumentsSelectedError(AppError):
     status_code = 422
     code = "no_documents_selected"

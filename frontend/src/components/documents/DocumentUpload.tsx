@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type DragEvent } from 'react'
 import { DOCUMENTS_KEY } from '../../hooks/useDocuments'
-import { checkPdf, MAX_UPLOAD_MB } from '../../lib/files'
+import { checkLibrarySpace, checkPdf, MAX_UPLOAD_MB } from '../../lib/files'
 import { ApiError, uploadDocument } from '../../services/api'
 import { PlusIcon, Spinner } from '../ui/Icons'
 
-export function DocumentUpload() {
+export function DocumentUpload({ usedBytes }: { usedBytes: number }) {
   const queryClient = useQueryClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -19,12 +19,15 @@ export function DocumentUpload() {
 
   function handleFiles(files: FileList | null) {
     setError(null)
+    // Count files accepted in this same batch so a multi-file drop can't overfill.
+    let planned = usedBytes
     for (const file of Array.from(files ?? [])) {
-      const problem = checkPdf(file)
+      const problem = checkPdf(file) ?? checkLibrarySpace(file, planned)
       if (problem) {
         setError(problem)
         continue
       }
+      planned += file.size
       upload.mutate(file)
     }
   }

@@ -28,13 +28,26 @@ describe('ChatInput', () => {
 describe('DocumentUpload', () => {
   it('rejects a non-PDF before contacting the server', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    renderWithClient(<DocumentUpload />)
+    renderWithClient(<DocumentUpload usedBytes={0} />)
 
     fireEvent.change(screen.getByLabelText('Upload PDF files'), {
       target: { files: [new File(['hello'], 'notes.txt', { type: 'text/plain' })] },
     })
 
     expect(screen.getByRole('alert')).toHaveTextContent('"notes.txt" is not a PDF')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('refuses a PDF that would overfill the library, before contacting the server', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    renderWithClient(<DocumentUpload usedBytes={49.5 * 1024 * 1024} />)
+    const pdf = new File([new Uint8Array(1024 * 1024)], 'slides.pdf', { type: 'application/pdf' })
+
+    fireEvent.change(screen.getByLabelText('Upload PDF files'), { target: { files: [pdf] } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '"slides.pdf" (1.0 MB) does not fit: 49.5 MB of 50 MB is used.',
+    )
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

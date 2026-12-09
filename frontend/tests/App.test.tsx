@@ -29,7 +29,7 @@ describe('App', () => {
     )
     expect(screen.getByRole('meter', { name: 'Storage' })).toHaveAttribute(
       'aria-valuetext',
-      '183 KB of 20 MB used',
+      '183 KB of 50 MB used',
     )
 
     fireEvent.change(screen.getByLabelText('Ask a question about your documents'), {

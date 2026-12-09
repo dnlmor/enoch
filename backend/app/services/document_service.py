@@ -3,7 +3,12 @@
 import logging
 from uuid import UUID
 
-from app.core.errors import DuplicateDocumentError, NotFoundError, StorageDeletionError
+from app.core.errors import (
+    DuplicateDocumentError,
+    LibraryFullError,
+    NotFoundError,
+    StorageDeletionError,
+)
 from app.db.documents import DocumentRecord, DocumentRepository
 from app.ingestion.validation import sanitize_filename, validate_pdf
 from app.storage.base import FileStorage, key_belongs_to, new_storage_key
@@ -21,6 +26,7 @@ def upload_document(
     content_type: str | None,
     max_bytes: int,
     max_pages: int,
+    max_library_bytes: int | None = None,
 ) -> DocumentRecord:
     filename = sanitize_filename(raw_filename)
     validated = validate_pdf(
@@ -39,6 +45,15 @@ def upload_document(
         repository.delete(owner_id, existing.id)
         storage.delete(existing.storage_key)
 
+    # Cheap early check so a file that cannot fit is never written to storage.
+    # The authoritative, race-free check happens inside repository.create.
+    if max_library_bytes is not None:
+        used = repository.library_size(owner_id)
+        if used + validated.size_bytes > max_library_bytes:
+            raise LibraryFullError(
+                used_bytes=used, file_bytes=validated.size_bytes, limit_bytes=max_library_bytes
+            )
+
     key = new_storage_key(owner_id)
     storage.save(key, data)
     try:
@@ -49,6 +64,7 @@ def upload_document(
             sha256=validated.sha256,
             size_bytes=validated.size_bytes,
             page_count=validated.page_count,
+            max_library_bytes=max_library_bytes,
         )
     except Exception:
         storage.delete(key)  # never leave an orphaned file behind

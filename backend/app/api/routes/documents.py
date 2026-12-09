@@ -36,6 +36,7 @@ async def upload(
         content_type=file.content_type,
         max_bytes=settings.max_upload_bytes,
         max_pages=settings.max_pdf_pages,
+        max_library_bytes=settings.max_library_bytes,
     )
     background.add_task(
         process_document,

@@ -12,23 +12,23 @@ describe('StorageMeter', () => {
     render(<StorageMeter documents={[]} />)
     const meter = screen.getByRole('meter', { name: 'Storage' })
     expect(meter).toHaveAttribute('aria-valuenow', '0')
-    expect(meter).toHaveAttribute('aria-valuetext', '0 B of 20 MB used')
+    expect(meter).toHaveAttribute('aria-valuetext', '0 B of 50 MB used')
   })
 
-  it('sums every stored PDF against 20 MB', () => {
+  it('sums every stored PDF against 50 MB', () => {
     render(<StorageMeter documents={[doc('a', 3 * MB), doc('b', 2 * MB)]} />)
     expect(screen.getByRole('meter', { name: 'Storage' })).toHaveAttribute(
       'aria-valuetext',
-      '5.0 MB of 20 MB used',
+      '5.0 MB of 50 MB used',
     )
     expect(screen.queryByText(/Library is full/)).not.toBeInTheDocument()
   })
 
   it('says when the library is full', () => {
-    render(<StorageMeter documents={[doc('a', 15 * MB), doc('b', 6 * MB)]} />)
+    render(<StorageMeter documents={[doc('a', 45 * MB), doc('b', 6 * MB)]} />)
     expect(screen.getByRole('meter', { name: 'Storage' })).toHaveAttribute(
       'aria-valuenow',
-      String(20 * MB),
+      String(50 * MB),
     )
     expect(screen.getByText(/Library is full/)).toBeInTheDocument()
   })

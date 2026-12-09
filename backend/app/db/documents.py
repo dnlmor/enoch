@@ -12,6 +12,7 @@ from uuid import UUID
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
+from app.core.errors import LibraryFullError
 from app.db.pool import connection
 from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
@@ -80,7 +81,13 @@ class DocumentRepository(Protocol):
         sha256: str,
         size_bytes: int,
         page_count: int,
-    ) -> DocumentRecord: ...
+        max_library_bytes: int | None = None,
+    ) -> DocumentRecord:
+        """Insert a document. With max_library_bytes, raise LibraryFullError instead of
+        letting the owner's total stored size exceed it (checked atomically)."""
+        ...
+
+    def library_size(self, owner_id: UUID) -> int: ...
 
     def get(self, owner_id: UUID, document_id: UUID) -> DocumentRecord | None: ...
 
@@ -137,8 +144,20 @@ class PostgresDocumentRepository:
         sha256: str,
         size_bytes: int,
         page_count: int,
+        max_library_bytes: int | None = None,
     ) -> DocumentRecord:
         with connection(self._pool) as conn:
+            if max_library_bytes is not None:
+                # One upload at a time per owner (lock released at commit), so two
+                # simultaneous uploads cannot both pass the check.
+                conn.execute(
+                    "select pg_advisory_xact_lock(hashtextextended(%s::text, 0))", (owner_id,)
+                )
+                used = self._library_size(conn, owner_id)
+                if used + size_bytes > max_library_bytes:
+                    raise LibraryFullError(
+                        used_bytes=used, file_bytes=size_bytes, limit_bytes=max_library_bytes
+                    )
             row = conn.execute(
                 sql.SQL("""insert into documents
                     (owner_id, filename, storage_key, content_sha256, size_bytes, page_count)
@@ -149,6 +168,18 @@ class PostgresDocumentRepository:
         if row is None:  # pragma: no cover — INSERT ... RETURNING always returns a row
             raise RuntimeError("Insert returned no row")
         return DocumentRecord.from_row(row)
+
+    def library_size(self, owner_id: UUID) -> int:
+        with connection(self._pool) as conn:
+            return self._library_size(conn, owner_id)
+
+    @staticmethod
+    def _library_size(conn: Any, owner_id: UUID) -> int:
+        row = conn.execute(
+            "select coalesce(sum(size_bytes), 0) as used from documents where owner_id = %s",
+            (owner_id,),
+        ).fetchone()
+        return int(row["used"]) if row else 0
 
     def get(self, owner_id: UUID, document_id: UUID) -> DocumentRecord | None:
         with connection(self._pool) as conn:

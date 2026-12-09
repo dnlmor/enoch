@@ -5,6 +5,7 @@ pgvector service container in CI. Skipped when the variable is not set.
 """
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ import pytest
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
+from app.core.errors import LibraryFullError
 from app.db.documents import PostgresDocumentRepository
 from app.db.pool import configure_connection
 from app.ingestion.chunker import Chunk
@@ -219,3 +221,68 @@ def test_search_filters_by_owner_selection_and_readiness(repo, pool):
         a.id: "ready",
         pending.id: "uploaded",
     }
+
+
+def test_library_limit_counts_only_the_owners_documents(repo):
+    owner, other = uuid4(), uuid4()
+    repo.create(
+        owner_id=other,
+        filename="o.pdf",
+        storage_key=f"{other}/{uuid4()}.pdf",
+        sha256="b" * 64,
+        size_bytes=900,
+        page_count=1,
+    )
+    kwargs = {"filename": "r.pdf", "page_count": 1, "max_library_bytes": 1000}
+
+    repo.create(
+        owner_id=owner,
+        storage_key=f"{owner}/{uuid4()}.pdf",
+        sha256="c" * 64,
+        size_bytes=600,
+        **kwargs,
+    )
+    repo.create(
+        owner_id=owner,
+        storage_key=f"{owner}/{uuid4()}.pdf",
+        sha256="d" * 64,
+        size_bytes=400,
+        **kwargs,
+    )  # exactly at the limit: allowed
+    assert repo.library_size(owner) == 1000
+
+    with pytest.raises(LibraryFullError):
+        repo.create(
+            owner_id=owner,
+            storage_key=f"{owner}/{uuid4()}.pdf",
+            sha256="e" * 64,
+            size_bytes=1,
+            **kwargs,
+        )
+    assert repo.library_size(owner) == 1000
+
+
+def test_simultaneous_uploads_cannot_overfill_the_library(repo):
+    owner = uuid4()
+
+    def attempt(i: int) -> bool:
+        try:
+            repo.create(
+                owner_id=owner,
+                filename=f"{i}.pdf",
+                storage_key=f"{owner}/{uuid4()}.pdf",
+                sha256=f"{i:064x}",
+                size_bytes=300,
+                page_count=1,
+                max_library_bytes=1000,
+            )
+            return True
+        except LibraryFullError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        results = list(executor.map(attempt, range(10)))
+
+    # Without the per-owner lock, several threads read the same total and all insert.
+    assert sum(results) == 3
+    assert repo.library_size(owner) == 900

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     upload_dir: Path = BACKEND_DIR / "storage" / "uploads"
     max_upload_mb: int = Field(default=50, gt=0, le=100)
     max_pdf_pages: int = Field(default=300, gt=0, le=2000)
+    # Total size of all PDFs one owner may keep. Shown as the storage meter in the UI.
+    max_library_mb: int = Field(default=50, gt=0, le=1000)
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_batch_size: int = Field(default=32, gt=0, le=256)
@@ -109,6 +111,10 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def max_library_bytes(self) -> int:
+        return self.max_library_mb * 1024 * 1024
 
 
 @lru_cache

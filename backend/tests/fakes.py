@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from app.core.errors import LibraryFullError
 from app.db.documents import ChunkHit, DocumentRecord
 from app.ingestion.pdf_parser import PageText
 from app.storage.base import StorageObjectNotFoundError, validate_storage_key
@@ -42,7 +43,26 @@ class InMemoryDocumentRepository:
         doc = self.docs.get(document_id)
         return doc if doc and doc.owner_id == owner_id else None
 
-    def create(self, *, owner_id, filename, storage_key, sha256, size_bytes, page_count):
+    def library_size(self, owner_id):
+        return sum(d.size_bytes for d in self.docs.values() if d.owner_id == owner_id)
+
+    def create(
+        self,
+        *,
+        owner_id,
+        filename,
+        storage_key,
+        sha256,
+        size_bytes,
+        page_count,
+        max_library_bytes=None,
+    ):
+        if max_library_bytes is not None:
+            used = self.library_size(owner_id)
+            if used + size_bytes > max_library_bytes:
+                raise LibraryFullError(
+                    used_bytes=used, file_bytes=size_bytes, limit_bytes=max_library_bytes
+                )
         now = datetime.now(UTC)
         doc = DocumentRecord(
             id=uuid4(),
