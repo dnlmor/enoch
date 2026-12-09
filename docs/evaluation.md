@@ -38,6 +38,7 @@ generated synthetic PDFs, and of the public PDFs when they are downloaded.
 | Metric | Meaning |
 |---|---|
 | Evidence recall@k | Share of evidence groups (document + pages) found in the top k passages |
+| Strict recall@k | Same, but the passage must also contain one of the expected facts (added in 7b: a chunk that only touches the right page no longer counts) |
 | MRR | 1 / rank of the first passage from the evidence |
 | Fact recall | Share of expected facts present in the answer (lexical, so a lower bound) |
 | Citation precision | Share of cited sources that come from the evidence |
@@ -47,7 +48,8 @@ generated synthetic PDFs, and of the public PDFs when they are downloaded.
 | Forbidden facts | Answers that used the wrong year's figure, etc. |
 | Latency p50 / p90 | Retrieval, model prompt reading (prefill), model writing (decode), total |
 
-Known limits: fact matching is lexical (a correct paraphrase can be missed, and short
+Known limits: retrieval scores vary by about 2 points between identical runs, because the
+approximate vector index is rebuilt each run; fact matching is lexical (a correct paraphrase can be missed, and short
 facts like "how" are weak), citation precision is page-level (it cannot tell whether a
 cited passage supports its sentence), and the answer key was drafted by the developer
 and is being reviewed by hand (`status` in the file).
@@ -130,3 +132,82 @@ What the misses show:
   case again). `lec-10` is a bug: the model wrote "Not covered by the documents: ..." in
   the middle of a line, and Enoch only recognises it at the start of a line, so the
   answer was shown as complete with the note left in the text.
+
+## Milestone 7b: retrieval
+
+Three changes, each measured with retrieval-only runs (no model needed):
+
+1. **Stricter metric.** Page-level recall@5 was 95%, but the passage actually holding the
+   answer was in the top 5 for only 86% of the evidence. This corrects a 7a reading:
+   `ni-04`, `rg-06` and `rg-10` were not the model ignoring a good passage. The
+   retrieved chunk was from the right page but not the right part of it.
+2. **Line-end hyphens rejoined** in the cleaner ("recommenda-/tion" becomes
+   "recommendation"; "high- or low-" and compounds written with a hyphen elsewhere on the
+   page keep it). Small effect on vector search (strict MRR 78% to 79%, strict recall@10
+   97% to 99%); it matters for keyword search and for the text the model reads.
+3. **Hybrid search** (on by default, `RETRIEVAL_HYBRID`). A keyword search over the
+   stored English full-text index, scored by the rarity of each matching word (an IDF
+   sum computed in SQL, since Postgres' own ranking ignores rarity), merged with the
+   vector ranking by reciprocal rank fusion (k = 60). It adds 1 to 9 ms.
+
+| Strict metric | 7a baseline | + hyphen fix | + hybrid |
+|---|---|---|---|
+| Recall@5, own documents | 86% | 86% | **99%** |
+| Recall@5, whole library | not measured | 84% | **95%** |
+| MRR, own documents | 78% | 79% | **88%** |
+| MRR, whole library | not measured | 77% | **87%** |
+
+Strict recall by number of passages with hybrid search (two runs agreed within 2 points):
+
+| k | 1 | 2 | 3 | 4 | 5 | 6 | 7+ |
+|---|---|---|---|---|---|---|---|
+| Own documents | 77% | 86% | 90% | 95% | 99% | 99% | 100% |
+| Whole library | 75% | 88% | 91% | 93% | 95% | 100% | 100% |
+
+Rejected: smaller chunks (250/50 and 200/40 tokens) scored 93-95% strict recall@5
+against 99% at 350/60, so the chunk size stays. `top_k` stays 5: 4 passages would lose
+4 points of recall, and 6 only helps whole-library searches at the cost of a longer
+prompt (the model's prompt reading is already 4.3 s at p50). That trade-off is measured
+with the model in 7c.
+
+Remaining misses: `x-04` (all top passages come from one of the two documents) and, in
+whole-library mode, `rg-04` and `rg-06`. A per-document balance for multi-document
+questions would fix `x-04` but add noise to single-document questions when the whole
+library is selected; it is left for 7d, where conversations decide the scope.
+
+Note: documents uploaded before 7b keep the old, unjoined text until they are uploaded
+again.
+
+### Answers with 7b (2026-12-09, M1 Pro, run in two parts: `7b-part1`, `7b-part2`)
+
+| Metric | 7a baseline | 7b |
+|---|---|---|
+| Correct outcome (all 59) | 81% | **90%** |
+| Fact recall | 82% | **93%** |
+| Citation precision | 96% | 98% |
+| Citation evidence recall | 96% | 98% |
+| Correct abstentions | 100% | 100% |
+| False abstentions | 13% | **6%** |
+| 'Partly answered' on full answers | 6% | 4% |
+| Partial questions flagged partial | 60% | **80%** |
+| Answers using a forbidden fact | 0% | 0% |
+| Total time p50 | 5.9 s | 4.9 s |
+| Model reading the prompt p50 | 4.3 s | 3.3 s |
+| Prompt tokens p50 | 2,122 | 2,109 |
+
+The run was split in two with a cool-down between the parts, so part of the speed gain
+may come from a cooler (less throttled) chip; prompt length is unchanged.
+
+Fixed by better retrieval: `ni-03`, `ni-04`, `ni-12`, `rg-03`, `rg-07` (now answered),
+`rg-04` (the confidently wrong answer is gone), `rg-10` (now a correct partial answer).
+
+Still wrong, all with the answer passage retrieved (strict recall@5 = 100%), so these are
+for 7c:
+
+- `ni-10`, `ni-14` (regressions) and `rg-06`: the passage holding the answer was in the
+  top 5 (for `ni-10` and `ni-14` at rank 1), but the model said it couldn't find it.
+  Different passages around it change the model's behaviour.
+- `rg-02`: a correct, complete answer with all three figures, flagged "partly answered"
+  (over-eager partial detection).
+- `lec-10`: the mid-line "Not covered by the documents:" bug.
+- `x-04`: one document dominates the top 5 (retrieval, deferred to 7d).

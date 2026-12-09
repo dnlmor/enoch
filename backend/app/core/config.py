@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     # Optional cut-off: drop results with a larger cosine distance (lower = closer).
     retrieval_max_distance: float | None = Field(default=None, gt=0, le=2)
     max_documents_per_query: int = Field(default=50, ge=1, le=500)
+    # Combine vector search with keyword (full-text) search.
+    retrieval_hybrid: bool = True
     enable_debug_endpoints: bool = True
 
     health_check_timeout_seconds: float = 3.0
@@ -98,6 +100,7 @@ class Settings(BaseSettings):
             overlap_threshold=self.retrieval_overlap_threshold,
             max_distance=self.retrieval_max_distance,
             max_documents=self.max_documents_per_query,
+            hybrid=self.retrieval_hybrid,
         )
 
     @property

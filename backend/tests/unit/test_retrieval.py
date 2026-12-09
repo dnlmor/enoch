@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -6,7 +7,12 @@ from app.core.errors import DocumentNotReadyError, NoDocumentsSelectedError, Not
 from app.db.documents import ChunkHit
 from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
-from app.retrieval.retriever import RetrievalSettings, remove_redundant, retrieve
+from app.retrieval.retriever import (
+    RetrievalSettings,
+    reciprocal_rank_fusion,
+    remove_redundant,
+    retrieve,
+)
 from tests.fakes import InMemoryDocumentRepository, KeywordEmbedder
 
 SETTINGS = RetrievalSettings(top_k=3, candidate_multiplier=4, overlap_threshold=0.5)
@@ -185,3 +191,50 @@ def test_sharing_a_page_is_not_redundancy():
     b = hit("A worked example computing gradient descent updates.", distance=0.2, pages=(4,))
     kept, _ = remove_redundant([a, b], 5, 0.5)
     assert len(kept) == 2
+
+
+def test_reciprocal_rank_fusion_rewards_agreement():
+    def hit(i):
+        return ChunkHit(uuid4(), uuid4(), "f.pdf", i, [1], f"text {i}", 0.1 * i)
+
+    a, b, c = hit(1), hit(2), hit(3)
+    fused = reciprocal_rank_fusion([[a, b, c], [c, b]], k=60)
+    # b and c appear in both lists and beat a (one list only, even at rank 1).
+    # c (ranks 3 and 1) edges out b (2 and 2): 1/63 + 1/61 > 2/62.
+    assert [h.chunk_id for h in fused] == [c.chunk_id, b.chunk_id, a.chunk_id]
+
+
+CODES = [
+    "GOVERN 2.1: roles and responsibilities are documented for teams.",
+    "GOVERN 2.2: personnel receive training for their duties.",
+    "GOVERN 2.3: executive leadership takes responsibility for decisions.",
+    "Each subcategory of the govern function is described in a table.",
+    "A subcategory groups related outcomes within the govern function.",
+]
+
+
+def test_hybrid_search_lifts_an_exact_code_match(repo):
+    owner = uuid4()
+    doc = ready_document(repo, owner, CODES)
+    question = "What does subcategory GOVERN 2.3 state?"
+    settings = RetrievalSettings(top_k=5, candidate_multiplier=2)
+
+    def rank_of_code(result):
+        texts = [r.hit.text for r in result.results]
+        return texts.index(CODES[2]) + 1
+
+    vector_only = search(repo, owner, [doc.id], question, settings)
+    hybrid = search(repo, owner, [doc.id], question, replace(settings, hybrid=True))
+
+    assert rank_of_code(hybrid) < rank_of_code(vector_only)
+    assert "keyword_search" in hybrid.timings_ms
+    assert "keyword_search" not in vector_only.timings_ms
+
+
+def test_hybrid_search_stays_within_owner_and_selection(repo):
+    owner, other = uuid4(), uuid4()
+    mine = ready_document(repo, owner, CODES[:2])
+    ready_document(repo, other, CODES[2:])
+    hybrid = RetrievalSettings(top_k=5, hybrid=True)
+    result = search(repo, owner, [mine.id], "GOVERN 2.3 executive leadership", hybrid)
+    assert {r.hit.document_id for r in result.results} == {mine.id}

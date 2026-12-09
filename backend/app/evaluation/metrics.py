@@ -20,6 +20,7 @@ from dataclasses import dataclass
 _DIGIT_GROUP = re.compile(r"(?<=\d)[,  ](?=\d{3}\b)")
 _NON_WORD = re.compile(r"[^\w.%\s-]")
 _SPACES = re.compile(r"\s+")
+_LINE_END_HYPHEN = re.compile("\ufffe\\s*")
 
 
 @dataclass(frozen=True)
@@ -28,15 +29,21 @@ class Passage:
 
     document: str
     pages: tuple[int, ...]
+    text: str = ""
 
 
 @dataclass(frozen=True)
 class Evidence:
     document: str
     pages: tuple[int, ...]
+    # Strict scoring: the passage must also contain one of these facts (each a tuple of
+    # accepted spellings). Empty = page-level scoring only.
+    anchors: tuple[tuple[str, ...], ...] = ()
 
 
 def normalise(text: str) -> str:
+    # PDFium marks a word hyphenated at a line end with U+FFFE; rejoin it for matching.
+    text = _LINE_END_HYPHEN.sub("", text)
     text = text.lower().replace("’", "'")
     text = re.sub(r"[‐-―]", "-", text)
     text = _DIGIT_GROUP.sub("", text)  # 214,000 -> 214000
@@ -52,7 +59,21 @@ def contains(haystack: str, needle: str) -> bool:
 
 
 def covers(passage: Passage, evidence: Evidence) -> bool:
-    return passage.document == evidence.document and bool(set(passage.pages) & set(evidence.pages))
+    """Same document, a shared page, and (when anchors are set) one of the facts."""
+    if passage.document != evidence.document or not set(passage.pages) & set(evidence.pages):
+        return False
+    if not evidence.anchors:
+        return True
+    return any(contains(passage.text, alt) for anchor in evidence.anchors for alt in anchor)
+
+
+def anchor_evidence(
+    evidence: Evidence, facts: Sequence[Sequence[str]], page_texts: dict[int, str]
+) -> Evidence:
+    """Attach as anchors the facts that actually appear on this evidence's pages."""
+    text = " ".join(page_texts.get(n, "") for n in evidence.pages)
+    anchors = tuple(tuple(f) for f in facts if any(contains(text, alt) for alt in f))
+    return Evidence(evidence.document, evidence.pages, anchors)
 
 
 def evidence_recall(passages: Sequence[Passage], evidence: Sequence[Evidence]) -> float:

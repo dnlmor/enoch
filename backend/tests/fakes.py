@@ -4,12 +4,20 @@ import hashlib
 import math
 from dataclasses import replace
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from app.core.errors import LibraryFullError
 from app.db.documents import ChunkHit, DocumentRecord
 from app.ingestion.pdf_parser import PageText
 from app.storage.base import StorageObjectNotFoundError, validate_storage_key
+
+
+def _chunk_id(document_id: UUID, chunk_index: int) -> UUID:
+    return uuid5(document_id, str(chunk_index))  # stable, like a database row id
+
+
+def _words(text: str) -> set[str]:
+    return {w.strip(".,;:!?()\"'").lower() for w in text.split()}
 
 
 class InMemoryStorage:
@@ -148,7 +156,7 @@ class InMemoryDocumentRepository:
                 distance = 1.0 - sum(a * b for a, b in zip(query_embedding, vector, strict=True))
                 hits.append(
                     ChunkHit(
-                        chunk_id=uuid4(),
+                        chunk_id=_chunk_id(doc_id, chunk.chunk_index),
                         document_id=doc_id,
                         filename=doc.filename,
                         chunk_index=chunk.chunk_index,
@@ -158,6 +166,37 @@ class InMemoryDocumentRepository:
                     )
                 )
         return sorted(hits, key=lambda h: h.distance)[:limit]
+
+    def keyword_search_chunks(self, owner_id, document_ids, query_text, query_embedding, limit):
+        """Same idea as the SQL version: sum of ln((N + 1) / (df + 0.5)) over shared words."""
+        pool = []
+        for doc_id in document_ids:
+            doc = self._owned(owner_id, doc_id)
+            if doc and doc.status == "ready":
+                pool += [
+                    (doc, c, v)
+                    for c, v in zip(self.chunks[doc_id], self.embeddings[doc_id], strict=True)
+                ]
+        words = {w for w in _words(query_text) if len(w) > 2}
+        df = {w: sum(1 for _, c, _ in pool if w in _words(c.text)) for w in words}
+        scored = []
+        for doc, chunk, vector in pool:
+            present = words & _words(chunk.text)
+            if present:
+                score = sum(math.log((len(pool) + 1) / (df[w] + 0.5)) for w in present)
+                distance = 1.0 - sum(a * b for a, b in zip(query_embedding, vector, strict=True))
+                hit = ChunkHit(
+                    chunk_id=_chunk_id(doc.id, chunk.chunk_index),
+                    document_id=doc.id,
+                    filename=doc.filename,
+                    chunk_index=chunk.chunk_index,
+                    page_numbers=chunk.page_numbers,
+                    text=chunk.text,
+                    distance=distance,
+                )
+                scored.append((score, hit))
+        scored.sort(key=lambda pair: (-pair[0], pair[1].distance))
+        return [hit for _, hit in scored[:limit]]
 
     def delete(self, owner_id, document_id):
         if not self._owned(owner_id, document_id):

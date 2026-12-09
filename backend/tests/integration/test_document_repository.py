@@ -286,3 +286,34 @@ def test_simultaneous_uploads_cannot_overfill_the_library(repo):
     # Without the per-owner lock, several threads read the same total and all insert.
     assert sum(results) == 3
     assert repo.library_size(owner) == 900
+
+
+def test_keyword_search_weights_rare_terms_and_respects_scope(repo):
+    owner, other = uuid4(), uuid4()
+    texts = [
+        "Risk management for AI systems: risk is measured and risk is managed.",
+        "GOVERN 2.3: Executive leadership takes responsibility for AI risk decisions.",
+        "Risk tolerance and risk prioritisation are described for AI risk.",
+    ]
+    doc = new_doc(repo, owner, sha="f" * 64)
+    ready(
+        repo,
+        owner,
+        doc.id,
+        [PageText(i + 1, t) for i, t in enumerate(texts)],
+        chunks=[Chunk(i, t, [i + 1], 12) for i, t in enumerate(texts)],
+    )
+    foreign = new_doc(repo, other, sha="e" * 64)
+    ready(repo, other, foreign.id, [PageText(1, "GOVERN 2.3 executive leadership")])
+    query = EMBEDDER.embed_query("x")
+
+    hits = repo.keyword_search_chunks(
+        owner, [doc.id], "What does GOVERN 2.3 say about risk?", query, 3
+    )
+    assert hits[0].page_numbers == [2]  # rare "2.3" and "govern" outweigh common "risk"
+    assert {h.document_id for h in hits} == {doc.id}
+    assert all(0 <= h.distance <= 2 for h in hits)
+
+    assert repo.keyword_search_chunks(owner, [doc.id], "the of and", query, 3) == []
+    assert repo.keyword_search_chunks(owner, [], "risk", query, 3) == []
+    assert repo.keyword_search_chunks(other, [doc.id], "risk", query, 3) == []

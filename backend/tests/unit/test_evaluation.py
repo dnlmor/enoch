@@ -10,6 +10,7 @@ from app.evaluation.dataset import BenchmarkError, load_benchmark
 from app.evaluation.metrics import (
     Evidence,
     Passage,
+    anchor_evidence,
     citation_precision,
     contains,
     evidence_recall,
@@ -63,6 +64,21 @@ def test_reciprocal_rank_uses_first_relevant_passage():
     ranked = [Passage("doc", (1,)), Passage("doc", (4,)), Passage("doc", (3,))]
     assert reciprocal_rank(ranked, [A, B]) == 0.5
     assert reciprocal_rank(ranked[:1], [A]) == 0.0
+
+
+def test_strict_evidence_needs_the_fact_in_the_passage():
+    pages = {3: "Ragas uses gpt-3.5-turbo-16k for all prompts."}
+    strict = anchor_evidence(Evidence("doc", (3,)), [["gpt-3.5-turbo-16k"], ["absent"]], pages)
+    assert strict.anchors == (("gpt-3.5-turbo-16k",),)  # only facts found on the page
+    other_part_of_page = Passage("doc", (2, 3), "Faithfulness is defined as ...")
+    with_answer = Passage("doc", (3,), "... evaluated using the gpt-3.5-turbo-16k model")
+    assert evidence_recall([other_part_of_page], [strict]) == 0.0
+    assert evidence_recall([other_part_of_page], [Evidence("doc", (3,))]) == 1.0
+    assert evidence_recall([with_answer], [strict]) == 1.0
+
+
+def test_line_end_hyphen_marker_is_joined_for_matching():
+    assert contains("the mem\ufffe\nbership inference attack", "membership inference")
 
 
 def test_citation_precision():

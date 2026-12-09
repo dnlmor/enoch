@@ -17,7 +17,7 @@ from app.db.documents import ChunkHit, DocumentRepository
 from app.ingestion.embedder import Embedder
 from app.retrieval.settings import RetrievalSettings
 
-__all__ = ["RetrievalSettings", "retrieve", "remove_redundant"]
+__all__ = ["RetrievalSettings", "reciprocal_rank_fusion", "remove_redundant", "retrieve"]
 
 _WORD = re.compile(r"\w+")
 SHINGLE_SIZE = 5
@@ -78,10 +78,16 @@ def retrieve(
     if len(query_vector) != embedder.dimension:
         raise RuntimeError("Query embedding has the wrong dimension")
     t1 = time.perf_counter()
-    candidates = repository.search_chunks(
-        owner_id, selected, query_vector, limit=k * settings.candidate_multiplier
-    )
+    limit = k * settings.candidate_multiplier
+    candidates = repository.search_chunks(owner_id, selected, query_vector, limit=limit)
     t2 = time.perf_counter()
+    timings = {"embed_query": (t1 - t0) * 1000, "vector_search": (t2 - t1) * 1000}
+    if settings.hybrid:
+        keyword = repository.keyword_search_chunks(
+            owner_id, selected, question, query_vector, limit=limit
+        )
+        timings["keyword_search"] = (time.perf_counter() - t2) * 1000
+        candidates = reciprocal_rank_fusion([candidates, keyword], settings.rrf_k)
 
     within = [
         h
@@ -97,8 +103,24 @@ def retrieve(
         removed_as_redundant=redundant,
         removed_by_distance=len(candidates) - len(within),
         duration_ms=(time.perf_counter() - started) * 1000,
-        timings_ms={"embed_query": (t1 - t0) * 1000, "vector_search": (t2 - t1) * 1000},
+        timings_ms=timings,
     )
+
+
+def reciprocal_rank_fusion(rankings: list[list[ChunkHit]], k: int = 60) -> list[ChunkHit]:
+    """Merge rankings: each list adds 1 / (k + rank) for every chunk it contains.
+
+    Rank-based, so vector distances and keyword scores need no common scale. A chunk
+    found by both searches rises above one found by only one of them.
+    """
+    scores: dict[UUID, float] = {}
+    first_seen: dict[UUID, ChunkHit] = {}
+    for ranking in rankings:
+        for rank, hit in enumerate(ranking, start=1):
+            scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + 1.0 / (k + rank)
+            first_seen.setdefault(hit.chunk_id, hit)
+    order = sorted(scores, key=lambda cid: (-scores[cid], first_seen[cid].distance))
+    return [first_seen[cid] for cid in order]
 
 
 def remove_redundant(

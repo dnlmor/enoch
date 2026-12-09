@@ -126,6 +126,17 @@ class DocumentRepository(Protocol):
         limit: int,
     ) -> list[ChunkHit]: ...
 
+    def keyword_search_chunks(
+        self,
+        owner_id: UUID,
+        document_ids: list[UUID],
+        query_text: str,
+        query_embedding: list[float],
+        limit: int,
+    ) -> list[ChunkHit]:
+        """Chunks sharing words with the query, rarest words weighted highest."""
+        ...
+
     def delete(self, owner_id: UUID, document_id: UUID) -> bool: ...
 
     def fail_interrupted(self) -> int: ...
@@ -346,6 +357,79 @@ class PostgresDocumentRepository:
         ]
         # Iterative HNSW scans may return rows slightly out of order.
         return sorted(hits, key=lambda h: h.distance)
+
+    def keyword_search_chunks(
+        self,
+        owner_id: UUID,
+        document_ids: list[UUID],
+        query_text: str,
+        query_embedding: list[float],
+        limit: int,
+    ) -> list[ChunkHit]:
+        """Full-text search scored by inverse document frequency.
+
+        Postgres' ts_rank ignores how rare a word is, so in a long report every chunk
+        mentioning a common word ("risk") would tie. Here each query word that a chunk
+        contains adds ln((N + 1) / (df + 0.5)), where N is the number of searchable
+        chunks and df the number containing the word: rare, specific terms
+        ("gpt-3.5-turbo-16k", "GOVERN 2.3") dominate. Words are stemmed English
+        lexemes, the same as the stored `fts` column. The cosine distance is returned
+        too, so keyword hits carry the same score as vector hits.
+        """
+        if not document_ids or not query_text.strip():
+            return []
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                """with pool as (
+                       select c.id, c.document_id, d.filename, c.chunk_index, c.page_numbers,
+                              c.text, c.fts, c.embedding
+                       from chunks c
+                       join documents d on d.id = c.document_id and d.owner_id = c.owner_id
+                       where c.owner_id = %(owner)s
+                         and c.document_id = any(%(docs)s)
+                         and d.status = 'ready'
+                   ),
+                   terms as (
+                       select distinct lexeme,
+                              to_tsquery('simple', quote_literal(lexeme)) as query
+                       from unnest(to_tsvector('english', %(text)s))
+                   ),
+                   df as (
+                       select t.lexeme, t.query, count(p.id) as n
+                       from terms t join pool p on p.fts @@ t.query
+                       group by t.lexeme, t.query
+                   ),
+                   total as (select count(*)::float as n from pool)
+                   select p.id, p.document_id, p.filename, p.chunk_index, p.page_numbers,
+                          p.text, p.embedding <=> %(q)s::extensions.vector as distance,
+                          sum(ln((total.n + 1) / (df.n + 0.5))) as score
+                   from pool p
+                   join df on p.fts @@ df.query
+                   cross join total
+                   group by p.id, p.document_id, p.filename, p.chunk_index, p.page_numbers,
+                            p.text, p.embedding
+                   order by score desc, distance
+                   limit %(limit)s""",
+                {
+                    "owner": owner_id,
+                    "docs": document_ids,
+                    "text": query_text,
+                    "q": _vector_literal(query_embedding),
+                    "limit": limit,
+                },
+            ).fetchall()
+        return [
+            ChunkHit(
+                chunk_id=r["id"],
+                document_id=r["document_id"],
+                filename=r["filename"],
+                chunk_index=r["chunk_index"],
+                page_numbers=list(r["page_numbers"]),
+                text=r["text"],
+                distance=float(r["distance"]),
+            )
+            for r in rows
+        ]
 
     def delete(self, owner_id: UUID, document_id: UUID) -> bool:
         """Deletes the row; pages (and later chunks) go with it via ON DELETE CASCADE."""

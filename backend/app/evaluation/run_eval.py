@@ -37,6 +37,7 @@ from app.db.pool import create_pool
 from app.evaluation.dataset import Benchmark, Item, load_benchmark
 from app.evaluation.metrics import (
     Passage,
+    anchor_evidence,
     citation_precision,
     evidence_recall,
     fact_recall,
@@ -95,6 +96,10 @@ class ItemResult:
     recall_at_5: float | None = None
     recall_at_10: float | None = None
     mrr: float | None = None
+    strict_recall_at_5: float | None = None
+    strict_recall_at_10: float | None = None
+    strict_mrr: float | None = None
+    strict_recall_curve: list[float] = field(default_factory=list)  # recall@1..10
     outcome: str | None = None
     abstention_reason: str | None = None
     answer: str | None = None
@@ -143,8 +148,12 @@ def main() -> None:
                 settings.ollama_model,
                 timeout_seconds=settings.ollama_timeout_seconds,
             )
+        page_texts = {
+            key: {p.page_number: p.text for p in repository.get_pages(EVAL_OWNER_ID, doc_id)}
+            for key, doc_id in doc_ids.items()
+        }
         results = [
-            _run_item(item, doc_ids, repository, embedder, llm, settings)
+            _run_item(item, doc_ids, page_texts, repository, embedder, llm, settings)
             for item in benchmark.items
         ]
         if llm is not None:
@@ -171,6 +180,9 @@ def _parse_args() -> argparse.Namespace:
         help="search every benchmark document for every item (harder: more distractors)",
     )
     parser.add_argument("--top-k", type=int, help="override retrieval top_k")
+    parser.add_argument(
+        "--hybrid", choices=["on", "off"], help="override hybrid (vector + keyword) search"
+    )
     parser.add_argument("--model", help="override the Ollama model")
     parser.add_argument("--chunk-target", type=int, help="override chunk target tokens")
     parser.add_argument("--chunk-overlap", type=int, help="override chunk overlap tokens")
@@ -195,6 +207,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
     update: dict[str, Any] = {}
     if args.top_k:
         update["retrieval_top_k"] = args.top_k
+    if args.hybrid:
+        update["retrieval_hybrid"] = args.hybrid == "on"
     if args.model:
         update["ollama_model"] = args.model
     if args.chunk_target:
@@ -283,6 +297,7 @@ def _ingest(
 def _run_item(
     item: Item,
     doc_ids: dict[str, UUID],
+    page_texts: dict[str, dict[int, str]],
     repository: PostgresDocumentRepository,
     embedder: SentenceTransformerEmbedder,
     llm: OllamaClient | None,
@@ -308,7 +323,8 @@ def _run_item(
         top_k=RETRIEVAL_DEPTH,
     )
     ranked = [
-        Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers)) for r in retrieval.results
+        Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers), r.hit.text)
+        for r in retrieval.results
     ]
     result.retrieved = [
         {"rank": r.rank, "document": p.document, "pages": list(p.pages), "similarity": r.similarity}
@@ -318,6 +334,13 @@ def _run_item(
         result.recall_at_5 = evidence_recall(ranked[:5], item.evidence)
         result.recall_at_10 = evidence_recall(ranked[:10], item.evidence)
         result.mrr = reciprocal_rank(ranked, item.evidence)
+        strict = [anchor_evidence(e, item.facts, page_texts[e.document]) for e in item.evidence]
+        result.strict_recall_at_5 = evidence_recall(ranked[:5], strict)
+        result.strict_recall_at_10 = evidence_recall(ranked[:10], strict)
+        result.strict_mrr = reciprocal_rank(ranked, strict)
+        result.strict_recall_curve = [
+            evidence_recall(ranked[:k], strict) for k in range(1, RETRIEVAL_DEPTH + 1)
+        ]
 
     if llm is None:
         return result
@@ -368,6 +391,13 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
         "recall_at_5": mean(r.recall_at_5 for r in answerable),
         "recall_at_10": mean(r.recall_at_10 for r in answerable),
         "mrr": mean(r.mrr for r in answerable),
+        "strict_recall_at_5": mean(r.strict_recall_at_5 for r in answerable),
+        "strict_recall_at_10": mean(r.strict_recall_at_10 for r in answerable),
+        "strict_mrr": mean(r.strict_mrr for r in answerable),
+        "strict_recall_curve": [
+            mean(r.strict_recall_curve[k] for r in answerable if r.strict_recall_curve)
+            for k in range(RETRIEVAL_DEPTH)
+        ],
     }
     if generated:
         gen_answerable = [r for r in answerable if r.outcome is not None]
@@ -453,6 +483,9 @@ PCT_KEYS = [
     ("recall_at_5", "Evidence recall@5"),
     ("recall_at_10", "Evidence recall@10"),
     ("mrr", "MRR"),
+    ("strict_recall_at_5", "Strict recall@5 (answer text in passage)"),
+    ("strict_recall_at_10", "Strict recall@10"),
+    ("strict_mrr", "Strict MRR"),
     ("fact_recall", "Fact recall"),
     ("citation_precision", "Citation precision"),
     ("citation_evidence_recall", "Citation evidence recall"),
@@ -481,12 +514,19 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         f"({report['draft_items']} not yet reviewed) · LLM: {llm}",
         "",
         f"Chunking {cfg['chunking']} · retrieval top_k={cfg['retrieval']['top_k']}"
+        + f" · hybrid={'on' if cfg['retrieval']['hybrid'] else 'off'}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),
         "",
         "| Metric | Value |",
         "|---|---|",
     ]
     lines += [f"| {name} | {_fmt(s.get(key))} |" for key, name in PCT_KEYS if key in s]
+    curve = s.get("strict_recall_curve") or []
+    if any(v is not None for v in curve):
+        lines += ["", "Strict recall by number of passages:", ""]
+        lines += ["| k | " + " | ".join(str(k) for k in range(1, len(curve) + 1)) + " |"]
+        lines += ["|---" * (len(curve) + 1) + "|"]
+        lines += ["| recall | " + " | ".join(_fmt(v) for v in curve) + " |"]
     if "total_ms_p50" in s:
         lines += ["", "| Time (ms) | p50 | p90 |", "|---|---|---|"]
         for key, name in MS_KEYS:
@@ -495,21 +535,25 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         tokens = _fmt(s.get("prompt_tokens_p50"), False)
         lines.append(f"| Prompt tokens (p50) | {tokens} | |")
 
-    lines += ["", "## By question type", "", "| Type | n | Recall@5 | Facts | Outcome OK |"]
-    lines.append("|---|---|---|---|---|")
+    lines += ["", "## By question type", ""]
+    lines += [
+        "| Type | n | Recall@5 | Strict@5 | Facts | Outcome OK |",
+        "|---|---|---|---|---|---|",
+    ]
     for type_, summary in report["by_type"].items():
         rows = [r for r in results if r.type == type_]
         ok = [r for r in rows if r.outcome is not None]
         outcome_ok = sum(1 for r in ok if r.outcome == r.expect) / len(ok) if ok else None
         lines.append(
             f"| {type_} | {len(rows)} | {_fmt(summary.get('recall_at_5'))} | "
+            f"{_fmt(summary.get('strict_recall_at_5'))} | "
             f"{_fmt(summary.get('fact_recall'))} | {_fmt(outcome_ok)} |"
         )
 
     misses = [
         r
         for r in results
-        if (r.recall_at_5 is not None and r.recall_at_5 < 1)
+        if (r.strict_recall_at_5 is not None and r.strict_recall_at_5 < 1)
         or (r.outcome is not None and r.outcome != r.expect)
         or (r.fact_recall is not None and r.fact_recall < 1)
         or r.forbidden_found
@@ -519,8 +563,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         lines += ["", "## Items to look at", ""]
         for r in misses:
             problems = []
-            if r.recall_at_5 is not None and r.recall_at_5 < 1:
-                problems.append(f"recall@5 {_fmt(r.recall_at_5)}")
+            if r.strict_recall_at_5 is not None and r.strict_recall_at_5 < 1:
+                problems.append(f"strict recall@5 {_fmt(r.strict_recall_at_5)}")
             if r.outcome is not None and r.outcome != r.expect:
                 problems.append(f"expected {r.expect}, got {r.outcome} ({r.abstention_reason})")
             if r.fact_recall is not None and r.fact_recall < 1:

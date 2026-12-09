@@ -1,3 +1,5 @@
+import pytest
+
 from app.ingestion.cleaner import clean_text
 from app.ingestion.pdf_parser import parse_pdf
 from tests.fixtures.pdf_factory import make_pdf
@@ -28,6 +30,23 @@ def test_clean_normalises_whitespace_but_keeps_paragraphs():
 def test_clean_keeps_numbers_symbols_and_hyphens():
     raw = "Revenue: €1,250.50 (+3.2%) — well-\nknown"
     assert clean_text(raw) == "Revenue: €1,250.50 (+3.2%) — well-\nknown"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Retrieval Aug\ufffe\nmented Generation", "Retrieval Augmented Generation"),
+        ("mem\ufffe bership inference", "membership inference"),
+        (
+            "long- or short-term, high\ufffe\nor low-probability",
+            "long- or short-term, high- or low-probability",
+        ),
+        ("third-party data; third\ufffe\nparty systems", "third-party data; third-party systems"),
+        ("stray \ufffe marker", "stray marker"),
+    ],
+)
+def test_clean_rejoins_words_split_at_a_line_end(raw, expected):
+    assert clean_text(raw) == expected
 
 
 def test_pdfium_is_safe_under_concurrent_validation_and_parsing():
