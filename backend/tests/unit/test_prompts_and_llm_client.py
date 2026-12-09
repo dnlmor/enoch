@@ -97,6 +97,31 @@ def test_ollama_request_and_response_mapping():
     assert response.text == "Answer [S1]."
     assert (response.prompt_tokens, response.completion_tokens) == (812, 41)
     assert response.duration_ms == pytest.approx(2500)
+    assert response.prompt_eval_ms is None and response.eval_ms is None
+
+
+def test_ollama_seed_and_prefill_decode_timings():
+    seen = {}
+
+    def handler(request):
+        seen.update(json.loads(request.content))
+        return httpx2.Response(
+            200,
+            json={
+                "message": {"role": "assistant", "content": "Answer [S1]."},
+                "total_duration": 3_000_000_000,
+                "prompt_eval_duration": 2_100_000_000,
+                "eval_duration": 800_000_000,
+            },
+        )
+
+    response = client_with(handler).chat(
+        [{"role": "user", "content": "q"}], GenerationOptions(0.1, 4096, 512, seed=42)
+    )
+
+    assert seen["options"]["seed"] == 42
+    assert response.prompt_eval_ms == pytest.approx(2100)
+    assert response.eval_ms == pytest.approx(800)
 
 
 @pytest.mark.parametrize(

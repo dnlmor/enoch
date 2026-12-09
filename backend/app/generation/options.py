@@ -8,3 +8,5 @@ class GenerationOptions:
     temperature: float = 0.1
     num_ctx: int = 4096
     num_predict: int = 512
+    # Fixed sampling seed for repeatable benchmark runs; None in normal use.
+    seed: int | None = None

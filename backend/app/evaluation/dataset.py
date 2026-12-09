@@ -1,0 +1,121 @@
+"""Loads and validates the benchmark file (data/evaluation/benchmark.json).
+
+Page numbers are physical PDF pages, counted from 1 like Enoch's citations, not the
+numbers printed in the document (front matter often uses roman numerals).
+"""
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from app.evaluation.metrics import Evidence
+
+Expect = Literal["answer", "partial", "abstain"]
+
+ITEM_TYPES = {
+    "lookup",  # one fact on one page
+    "numeric",  # a figure, possibly from a table
+    "definition",
+    "list",  # every item of a list must be named
+    "multi_part",  # several facts, usually from different places
+    "cross_page",  # evidence spans a page break
+    "temporal_trap",  # a similar figure for another year must not be used
+    "cross_document",  # needs more than one document
+    "unanswerable",  # not in the documents: must abstain
+    "partial",  # part answerable, part not
+}
+
+
+class BenchmarkError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class DocumentSpec:
+    key: str
+    file: str
+    title: str
+    source: str
+    licence: str
+
+
+@dataclass(frozen=True)
+class Item:
+    id: str
+    question: str
+    documents: tuple[str, ...]
+    type: str
+    expect: Expect
+    evidence: tuple[Evidence, ...] = ()
+    facts: tuple[tuple[str, ...], ...] = ()
+    forbidden: tuple[str, ...] = ()
+    notes: str = ""
+    status: str = "draft"  # "draft" until Daniel has reviewed it, then "reviewed"
+
+
+@dataclass(frozen=True)
+class Benchmark:
+    version: int
+    documents: dict[str, DocumentSpec]
+    items: list[Item] = field(default_factory=list)
+
+
+def load_benchmark(path: Path) -> Benchmark:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    documents = {
+        key: DocumentSpec(key=key, **spec) for key, spec in raw.get("documents", {}).items()
+    }
+    items = [_item(entry) for entry in raw.get("items", [])]
+    benchmark = Benchmark(version=raw.get("version", 1), documents=documents, items=items)
+    validate(benchmark)
+    return benchmark
+
+
+def _item(entry: dict) -> Item:
+    try:
+        return Item(
+            id=entry["id"],
+            question=entry["question"],
+            documents=tuple(entry["documents"]),
+            type=entry["type"],
+            expect=entry["expect"],
+            evidence=tuple(
+                Evidence(document=e["document"], pages=tuple(e["pages"]))
+                for e in entry.get("evidence", [])
+            ),
+            facts=tuple(tuple(f) if isinstance(f, list) else (f,) for f in entry.get("facts", [])),
+            forbidden=tuple(entry.get("forbidden", [])),
+            notes=entry.get("notes", ""),
+            status=entry.get("status", "draft"),
+        )
+    except KeyError as exc:
+        raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc
+
+
+def validate(benchmark: Benchmark) -> None:
+    seen: set[str] = set()
+    for item in benchmark.items:
+        where = f"Item {item.id}"
+        if item.id in seen:
+            raise BenchmarkError(f"{where}: duplicate id")
+        seen.add(item.id)
+        if item.type not in ITEM_TYPES:
+            raise BenchmarkError(f"{where}: unknown type {item.type!r}")
+        if item.expect not in ("answer", "partial", "abstain"):
+            raise BenchmarkError(f"{where}: expect must be answer, partial or abstain")
+        if not item.documents:
+            raise BenchmarkError(f"{where}: no documents selected")
+        unknown = [d for d in item.documents if d not in benchmark.documents]
+        unknown += [e.document for e in item.evidence if e.document not in item.documents]
+        if unknown:
+            raise BenchmarkError(f"{where}: unknown or unselected document(s) {unknown}")
+        if item.expect == "abstain":
+            if item.evidence or item.facts:
+                raise BenchmarkError(f"{where}: an abstention item has no evidence or facts")
+        elif not item.evidence or not item.facts:
+            raise BenchmarkError(f"{where}: answerable items need evidence and facts")
+        if any(not e.pages or min(e.pages) < 1 for e in item.evidence):
+            raise BenchmarkError(f"{where}: pages are physical PDF pages, counted from 1")
+        if item.status not in ("draft", "reviewed"):
+            raise BenchmarkError(f"{where}: status must be draft or reviewed")

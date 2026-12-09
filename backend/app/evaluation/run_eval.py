@@ -1,0 +1,537 @@
+"""Runs the benchmark against Enoch's real pipeline and writes a report.
+
+    cd backend
+    EVAL_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres \\
+        python -m app.evaluation.run_eval --label baseline [--retrieval-only]
+
+What it does
+  1. (with --init-db) applies the migrations to the evaluation database;
+  2. deletes earlier benchmark documents of the evaluation owner and ingests the
+     benchmark PDFs again with the current chunking settings;
+  3. for every item: retrieves the top 10 passages (retrieval metrics), then asks
+     the full question through answer_question() (answer metrics), unless
+     --retrieval-only is given;
+  4. writes results/<timestamp>-<label>.json (every detail) and .md (summary).
+
+The evaluation owner is a fixed UUID used only here, so benchmark documents never
+mix with the user's own library. Ollama must be running for full runs.
+"""
+
+import argparse
+import json
+import logging
+import time
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import psycopg
+from pydantic import SecretStr
+
+from app.core.config import BACKEND_DIR, Settings
+from app.db.documents import PostgresDocumentRepository
+from app.db.pool import create_pool
+from app.evaluation.dataset import Benchmark, Item, load_benchmark
+from app.evaluation.metrics import (
+    Passage,
+    citation_precision,
+    evidence_recall,
+    fact_recall,
+    forbidden_hits,
+    mean,
+    percentile,
+    reciprocal_rank,
+)
+from app.generation.llm_client import OllamaClient
+from app.ingestion.embedder import SentenceTransformerEmbedder
+from app.ingestion.validation import validate_pdf
+from app.retrieval.retriever import retrieve
+from app.services.chat_service import answer_question
+from app.services.ingestion_service import process_document
+from app.storage.base import new_storage_key
+
+logger = logging.getLogger("enoch.eval")
+
+EVAL_OWNER_ID = UUID("00000000-0000-4000-8000-0000000e7a1e")
+REPO_DIR = BACKEND_DIR.parent
+DEFAULT_BENCHMARK = REPO_DIR / "data" / "evaluation" / "benchmark.json"
+DEFAULT_DOCUMENTS = REPO_DIR / "data" / "evaluation" / "documents"
+DEFAULT_RESULTS = REPO_DIR / "data" / "evaluation" / "results"
+MIGRATIONS = REPO_DIR / "supabase" / "migrations"
+RETRIEVAL_DEPTH = 10
+EVAL_SEED = 42
+
+
+class MemoryStorage:
+    """Benchmark PDFs only need to live for the duration of the run."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    def save(self, key: str, data: bytes) -> None:
+        self.files[key] = data
+
+    def read(self, key: str) -> bytes:
+        return self.files[key]
+
+    def delete(self, key: str) -> None:
+        self.files.pop(key, None)
+
+    def exists(self, key: str) -> bool:
+        return key in self.files
+
+
+@dataclass
+class ItemResult:
+    id: str
+    type: str
+    expect: str
+    status: str
+    question: str
+    retrieved: list[dict[str, Any]] = field(default_factory=list)
+    recall_at_5: float | None = None
+    recall_at_10: float | None = None
+    mrr: float | None = None
+    outcome: str | None = None
+    abstention_reason: str | None = None
+    answer: str | None = None
+    cited: list[dict[str, Any]] = field(default_factory=list)
+    fact_recall: float | None = None
+    citation_precision: float | None = None
+    citation_evidence_recall: float | None = None
+    forbidden_found: list[str] = field(default_factory=list)
+    timings_ms: dict[str, float] = field(default_factory=dict)
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    error: str | None = None
+
+
+def main() -> None:
+    args = _parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    for noisy in ("httpx2", "httpx", "sentence_transformers", "huggingface_hub", "app"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    url = _database_url(args)
+    settings = Settings(database_url=SecretStr(url))  # type: ignore[call-arg]
+    settings = _apply_overrides(settings, args)
+    benchmark = load_benchmark(args.benchmark)
+    if args.only:
+        benchmark.items[:] = [i for i in benchmark.items if i.id.startswith(tuple(args.only))]
+    if args.all_documents:
+        everything = tuple(benchmark.documents)
+        benchmark.items[:] = [replace(i, documents=everything) for i in benchmark.items]
+
+    if args.init_db:
+        _apply_migrations(url)
+
+    pool = create_pool(settings)
+    pool.open(wait=True)
+    try:
+        repository = PostgresDocumentRepository(pool)
+        embedder = SentenceTransformerEmbedder(
+            settings.embedding_model, batch_size=settings.embedding_batch_size
+        )
+        doc_ids, ingest_info = _ingest(benchmark, args.documents, repository, embedder, settings)
+        llm = None
+        if not args.retrieval_only:
+            llm = OllamaClient(
+                settings.ollama_base_url,
+                settings.ollama_model,
+                timeout_seconds=settings.ollama_timeout_seconds,
+            )
+        results = [
+            _run_item(item, doc_ids, repository, embedder, llm, settings)
+            for item in benchmark.items
+        ]
+        if llm is not None:
+            llm.close()
+    finally:
+        pool.close()
+
+    report = _report(args, settings, benchmark, ingest_info, results)
+    _write(report, results, args)
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run the Enoch benchmark.")
+    parser.add_argument("--label", default="run", help="name for this run, e.g. baseline")
+    parser.add_argument("--benchmark", type=Path, default=DEFAULT_BENCHMARK)
+    parser.add_argument("--documents", type=Path, default=DEFAULT_DOCUMENTS)
+    parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
+    parser.add_argument("--retrieval-only", action="store_true", help="skip the LLM")
+    parser.add_argument("--init-db", action="store_true", help="apply migrations first")
+    parser.add_argument("--only", nargs="*", help="run items whose id starts with these")
+    parser.add_argument(
+        "--all-documents",
+        action="store_true",
+        help="search every benchmark document for every item (harder: more distractors)",
+    )
+    parser.add_argument("--top-k", type=int, help="override retrieval top_k")
+    parser.add_argument("--model", help="override the Ollama model")
+    parser.add_argument("--chunk-target", type=int, help="override chunk target tokens")
+    parser.add_argument("--chunk-overlap", type=int, help="override chunk overlap tokens")
+    return parser.parse_args()
+
+
+def _database_url(args: argparse.Namespace) -> str:
+    import os
+
+    url = os.environ.get("EVAL_DATABASE_URL")
+    if not url:
+        raise SystemExit(
+            "Set EVAL_DATABASE_URL to a disposable Postgres with pgvector "
+            "(for example the `make test-integration` container)."
+        )
+    if args.init_db and "supabase.com" in url:
+        raise SystemExit("Refusing to apply migrations to a Supabase database from the eval.")
+    return url
+
+
+def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
+    update: dict[str, Any] = {}
+    if args.top_k:
+        update["retrieval_top_k"] = args.top_k
+    if args.model:
+        update["ollama_model"] = args.model
+    if args.chunk_target:
+        update["chunk_target_tokens"] = args.chunk_target
+    if args.chunk_overlap is not None:
+        update["chunk_overlap_tokens"] = args.chunk_overlap
+    return settings.model_copy(update=update) if update else settings
+
+
+def _apply_migrations(url: str) -> None:
+    with psycopg.connect(url, autocommit=True) as conn:
+        exists = conn.execute("select to_regclass('public.documents') is not null").fetchone()
+        if exists and exists[0]:
+            logger.info("Database already migrated")
+            return
+        conn.execute("create schema if not exists extensions")
+        for migration in sorted(MIGRATIONS.glob("*.sql")):
+            conn.execute(migration.read_text())
+        logger.info("Applied %d migrations", len(list(MIGRATIONS.glob("*.sql"))))
+
+
+def _ingest(
+    benchmark: Benchmark,
+    documents_dir: Path,
+    repository: PostgresDocumentRepository,
+    embedder: SentenceTransformerEmbedder,
+    settings: Settings,
+) -> tuple[dict[str, UUID], dict[str, Any]]:
+    for existing in repository.list(EVAL_OWNER_ID):
+        repository.delete(EVAL_OWNER_ID, existing.id)
+
+    storage = MemoryStorage()
+    doc_ids: dict[str, UUID] = {}
+    info: dict[str, Any] = {}
+    needed = {d for item in benchmark.items for d in item.documents}
+    for key, spec in benchmark.documents.items():
+        if key not in needed:
+            continue
+        path = documents_dir / spec.file
+        if not path.exists():
+            raise SystemExit(
+                f"Missing {path}. Run scripts/fetch_eval_docs.sh and "
+                "`python -m app.evaluation.synthetic`."
+            )
+        data = path.read_bytes()
+        validated = validate_pdf(
+            data,
+            filename=spec.file,
+            content_type="application/pdf",
+            max_bytes=settings.max_upload_bytes,
+            max_pages=settings.max_pdf_pages,
+        )
+        storage_key = new_storage_key(EVAL_OWNER_ID)
+        storage.save(storage_key, data)
+        record = repository.create(
+            owner_id=EVAL_OWNER_ID,
+            filename=spec.file,
+            storage_key=storage_key,
+            sha256=validated.sha256,
+            size_bytes=validated.size_bytes,
+            page_count=validated.page_count,
+        )
+        started = time.perf_counter()
+        process_document(
+            repository=repository,
+            storage=storage,
+            embedder=embedder,
+            chunking=settings.chunking,
+            owner_id=EVAL_OWNER_ID,
+            document_id=record.id,
+        )
+        done = repository.get(EVAL_OWNER_ID, record.id)
+        if done is None or done.status != "ready":
+            raise SystemExit(f"Ingestion of {spec.file} failed: {done and done.error_code}")
+        doc_ids[key] = record.id
+        info[key] = {
+            "pages": done.page_count,
+            "chunks": done.chunk_count,
+            "sha256": validated.sha256,
+            "ingest_ms": round((time.perf_counter() - started) * 1000),
+        }
+        logger.info("Ingested %s: %s pages, %s chunks", key, done.page_count, done.chunk_count)
+    return doc_ids, info
+
+
+def _run_item(
+    item: Item,
+    doc_ids: dict[str, UUID],
+    repository: PostgresDocumentRepository,
+    embedder: SentenceTransformerEmbedder,
+    llm: OllamaClient | None,
+    settings: Settings,
+) -> ItemResult:
+    key_of = {v: k for k, v in doc_ids.items()}
+    selected = [doc_ids[d] for d in item.documents]
+    result = ItemResult(
+        id=item.id,
+        type=item.type,
+        expect=item.expect,
+        status=item.status,
+        question=item.question,
+    )
+
+    retrieval = retrieve(
+        repository=repository,
+        embedder=embedder,
+        owner_id=EVAL_OWNER_ID,
+        document_ids=selected,
+        question=item.question,
+        settings=settings.retrieval,
+        top_k=RETRIEVAL_DEPTH,
+    )
+    ranked = [
+        Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers)) for r in retrieval.results
+    ]
+    result.retrieved = [
+        {"rank": r.rank, "document": p.document, "pages": list(p.pages), "similarity": r.similarity}
+        for r, p in zip(retrieval.results, ranked, strict=True)
+    ]
+    if item.evidence:
+        result.recall_at_5 = evidence_recall(ranked[:5], item.evidence)
+        result.recall_at_10 = evidence_recall(ranked[:10], item.evidence)
+        result.mrr = reciprocal_rank(ranked, item.evidence)
+
+    if llm is None:
+        return result
+
+    options = settings.generation
+    options = type(options)(**{**asdict(options), "seed": EVAL_SEED})
+    try:
+        chat = answer_question(
+            repository=repository,
+            embedder=embedder,
+            llm=llm,
+            owner_id=EVAL_OWNER_ID,
+            document_ids=selected,
+            question=item.question,
+            retrieval_settings=settings.retrieval,
+            options=options,
+        )
+    except Exception as exc:  # a failed item must not stop the whole run
+        result.error = f"{type(exc).__name__}: {exc}"
+        logger.warning("%s failed: %s", item.id, result.error)
+        return result
+
+    result.outcome = "abstain" if chat.abstained else ("partial" if chat.partial else "answer")
+    result.abstention_reason = chat.abstention_reason
+    result.answer = chat.answer
+    cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
+    result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
+    result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
+    result.prompt_tokens = chat.prompt_tokens
+    result.completion_tokens = chat.completion_tokens
+    if item.expect != "abstain" and not chat.abstained:
+        result.fact_recall = fact_recall(chat.answer, item.facts)
+        result.citation_precision = citation_precision(cited, item.evidence)
+        result.citation_evidence_recall = evidence_recall(cited, item.evidence)
+    elif item.expect != "abstain":
+        result.fact_recall = 0.0
+    result.forbidden_found = forbidden_hits(chat.answer, item.forbidden)
+    logger.info("%-14s expect=%-7s got=%-7s", item.id, item.expect, result.outcome)
+    return result
+
+
+def _summary(results: list[ItemResult]) -> dict[str, Any]:
+    answerable = [r for r in results if r.expect != "abstain"]
+    unanswerable = [r for r in results if r.expect == "abstain"]
+    generated = [r for r in results if r.outcome is not None]
+    summary: dict[str, Any] = {
+        "items": len(results),
+        "recall_at_5": mean(r.recall_at_5 for r in answerable),
+        "recall_at_10": mean(r.recall_at_10 for r in answerable),
+        "mrr": mean(r.mrr for r in answerable),
+    }
+    if generated:
+        gen_answerable = [r for r in answerable if r.outcome is not None]
+        gen_unanswerable = [r for r in unanswerable if r.outcome is not None]
+        expected_full = [r for r in gen_answerable if r.expect == "answer"]
+        expected_partial = [r for r in gen_answerable if r.expect == "partial"]
+        summary.update(
+            {
+                "fact_recall": mean(r.fact_recall for r in gen_answerable),
+                "citation_precision": mean(r.citation_precision for r in gen_answerable),
+                "citation_evidence_recall": mean(
+                    r.citation_evidence_recall for r in gen_answerable
+                ),
+                "correct_abstention_rate": _rate(
+                    gen_unanswerable, lambda r: r.outcome == "abstain"
+                ),
+                "false_abstention_rate": _rate(gen_answerable, lambda r: r.outcome == "abstain"),
+                "partial_flag_on_full_answers": _rate(
+                    expected_full, lambda r: r.outcome == "partial"
+                ),
+                "partial_detected": _rate(expected_partial, lambda r: r.outcome == "partial"),
+                "forbidden_fact_rate": _rate(gen_answerable, lambda r: bool(r.forbidden_found)),
+                "errors": sum(1 for r in results if r.error),
+            }
+        )
+        for key in ("retrieval", "generation", "llm_prompt_eval", "llm_decode", "total"):
+            values = [r.timings_ms[key] for r in generated if key in r.timings_ms]
+            summary[f"{key}_ms_p50"] = percentile(values, 0.5)
+            summary[f"{key}_ms_p90"] = percentile(values, 0.9)
+        summary["prompt_tokens_p50"] = percentile(
+            [r.prompt_tokens for r in generated if r.prompt_tokens], 0.5
+        )
+    return summary
+
+
+def _rate(rows: list[ItemResult], predicate) -> float | None:
+    return sum(1 for r in rows if predicate(r)) / len(rows) if rows else None
+
+
+def _report(args, settings, benchmark, ingest_info, results) -> dict[str, Any]:
+    by_type: dict[str, list[ItemResult]] = defaultdict(list)
+    for r in results:
+        by_type[r.type].append(r)
+    return {
+        "label": args.label,
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "config": {
+            "embedding_model": settings.embedding_model,
+            "llm": None if args.retrieval_only else settings.ollama_model,
+            "chunking": asdict(settings.chunking),
+            "retrieval": asdict(settings.retrieval),
+            "generation": asdict(settings.generation),
+            "seed": None if args.retrieval_only else EVAL_SEED,
+            "all_documents": args.all_documents,
+        },
+        "documents": ingest_info,
+        "draft_items": sum(1 for i in benchmark.items if i.status == "draft"),
+        "summary": _summary(results),
+        "by_type": {t: _summary(rows) for t, rows in sorted(by_type.items())},
+    }
+
+
+def _write(report: dict[str, Any], results: list[ItemResult], args: argparse.Namespace) -> None:
+    args.results.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    base = args.results / f"{stamp}-{args.label}"
+    payload = {**report, "items": [asdict(r) for r in results]}
+    base.with_suffix(".json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    base.with_suffix(".md").write_text(_markdown(report, results), encoding="utf-8")
+    print(_markdown(report, results))
+    print(f"\nWrote {base}.json and {base}.md")
+
+
+def _fmt(value: Any, pct: bool = True) -> str:
+    if value is None:
+        return "–"
+    if isinstance(value, float):
+        return f"{value * 100:.0f}%" if pct else f"{value:,.0f}"
+    return str(value)
+
+
+PCT_KEYS = [
+    ("recall_at_5", "Evidence recall@5"),
+    ("recall_at_10", "Evidence recall@10"),
+    ("mrr", "MRR"),
+    ("fact_recall", "Fact recall"),
+    ("citation_precision", "Citation precision"),
+    ("citation_evidence_recall", "Citation evidence recall"),
+    ("correct_abstention_rate", "Correct abstentions"),
+    ("false_abstention_rate", "False abstentions"),
+    ("partial_flag_on_full_answers", "'Partly answered' on full answers"),
+    ("partial_detected", "Partial questions flagged partial"),
+    ("forbidden_fact_rate", "Answers using a forbidden fact"),
+]
+MS_KEYS = [
+    ("retrieval_ms", "Retrieval"),
+    ("llm_prompt_eval_ms", "Model reading the prompt"),
+    ("llm_decode_ms", "Model writing the answer"),
+    ("total_ms", "Total"),
+]
+
+
+def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
+    s = report["summary"]
+    cfg = report["config"]
+    llm = cfg["llm"] or "none (retrieval only)"
+    lines = [
+        f"# Enoch benchmark: {report['label']}",
+        "",
+        f"{report['created_at']} · {s['items']} items "
+        f"({report['draft_items']} not yet reviewed) · LLM: {llm}",
+        "",
+        f"Chunking {cfg['chunking']} · retrieval top_k={cfg['retrieval']['top_k']}"
+        + (" · every document searched for every question" if cfg["all_documents"] else ""),
+        "",
+        "| Metric | Value |",
+        "|---|---|",
+    ]
+    lines += [f"| {name} | {_fmt(s.get(key))} |" for key, name in PCT_KEYS if key in s]
+    if "total_ms_p50" in s:
+        lines += ["", "| Time (ms) | p50 | p90 |", "|---|---|---|"]
+        for key, name in MS_KEYS:
+            p50, p90 = _fmt(s.get(key + "_p50"), False), _fmt(s.get(key + "_p90"), False)
+            lines.append(f"| {name} | {p50} | {p90} |")
+        tokens = _fmt(s.get("prompt_tokens_p50"), False)
+        lines.append(f"| Prompt tokens (p50) | {tokens} | |")
+
+    lines += ["", "## By question type", "", "| Type | n | Recall@5 | Facts | Outcome OK |"]
+    lines.append("|---|---|---|---|---|")
+    for type_, summary in report["by_type"].items():
+        rows = [r for r in results if r.type == type_]
+        ok = [r for r in rows if r.outcome is not None]
+        outcome_ok = sum(1 for r in ok if r.outcome == r.expect) / len(ok) if ok else None
+        lines.append(
+            f"| {type_} | {len(rows)} | {_fmt(summary.get('recall_at_5'))} | "
+            f"{_fmt(summary.get('fact_recall'))} | {_fmt(outcome_ok)} |"
+        )
+
+    misses = [
+        r
+        for r in results
+        if (r.recall_at_5 is not None and r.recall_at_5 < 1)
+        or (r.outcome is not None and r.outcome != r.expect)
+        or (r.fact_recall is not None and r.fact_recall < 1)
+        or r.forbidden_found
+        or r.error
+    ]
+    if misses:
+        lines += ["", "## Items to look at", ""]
+        for r in misses:
+            problems = []
+            if r.recall_at_5 is not None and r.recall_at_5 < 1:
+                problems.append(f"recall@5 {_fmt(r.recall_at_5)}")
+            if r.outcome is not None and r.outcome != r.expect:
+                problems.append(f"expected {r.expect}, got {r.outcome} ({r.abstention_reason})")
+            if r.fact_recall is not None and r.fact_recall < 1:
+                problems.append(f"facts {_fmt(r.fact_recall)}")
+            if r.forbidden_found:
+                problems.append(f"forbidden {r.forbidden_found}")
+            if r.error:
+                problems.append(r.error)
+            lines.append(f"- **{r.id}** ({r.type}): {'; '.join(problems)}")
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    main()

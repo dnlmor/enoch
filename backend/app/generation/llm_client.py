@@ -31,6 +31,9 @@ class LLMResponse:
     prompt_tokens: int | None
     completion_tokens: int | None
     duration_ms: float | None
+    # Time spent reading the prompt (prefill) and writing the answer (decode).
+    prompt_eval_ms: float | None = None
+    eval_ms: float | None = None
 
 
 class ChatModel(Protocol):
@@ -45,6 +48,10 @@ def strip_thinking(text: str) -> str:
     if "</think>" in text.lower():
         text = _DANGLING_THINK.sub("", text)
     return text.strip()
+
+
+def _ms(nanoseconds: object) -> float | None:
+    return nanoseconds / 1e6 if isinstance(nanoseconds, (int, float)) and nanoseconds else None
 
 
 class OllamaClient:
@@ -73,6 +80,8 @@ class OllamaClient:
                 "num_predict": options.num_predict,
             },
         }
+        if options.seed is not None:
+            payload["options"]["seed"] = options.seed
         try:
             response = self._client.post("/api/chat", json=payload)
         except httpx2.TimeoutException as exc:
@@ -87,12 +96,13 @@ class OllamaClient:
             raise LLMUnavailableError("The language model returned an error.")
 
         body = response.json()
-        total_ns = body.get("total_duration")
         return LLMResponse(
             text=strip_thinking(body.get("message", {}).get("content", "")),
             prompt_tokens=body.get("prompt_eval_count"),
             completion_tokens=body.get("eval_count"),
-            duration_ms=total_ns / 1e6 if total_ns else None,
+            duration_ms=_ms(body.get("total_duration")),
+            prompt_eval_ms=_ms(body.get("prompt_eval_duration")),
+            eval_ms=_ms(body.get("eval_duration")),
         )
 
     def close(self) -> None:

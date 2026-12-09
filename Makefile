@@ -71,3 +71,22 @@ format:
 
 db-push:
 	supabase db push --remote
+# --- Add to the Makefile -------------------------------------------------------------
+# 1) Append " eval" to the .PHONY list.
+# 2) Add this line to the help target:
+#	@echo "make eval          Run the RAG benchmark (needs Docker + Ollama). LABEL=name EVAL_ARGS=..."
+# 3) Add the block below (recipe lines must start with a TAB).
+
+EVAL_DB_URL := postgresql://postgres:postgres@127.0.0.1:55433/postgres
+LABEL ?= run
+EVAL_ARGS ?=
+
+eval:
+	@test -f data/evaluation/documents/nist-ai-rmf-1.0.pdf || ./scripts/fetch_eval_docs.sh
+	cd backend && .venv/bin/python -m app.evaluation.synthetic ../data/evaluation/documents
+	docker run -d --rm --name enoch-eval-db -e POSTGRES_PASSWORD=postgres \
+		-p 127.0.0.1:55433:5432 pgvector/pgvector:pg17 >/dev/null
+	@until docker exec enoch-eval-db pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done; sleep 2
+	cd backend && EVAL_DATABASE_URL=$(EVAL_DB_URL) .venv/bin/python -m app.evaluation.run_eval \
+		--init-db --label $(LABEL) $(EVAL_ARGS); \
+		status=$$?; docker stop enoch-eval-db >/dev/null; exit $$status

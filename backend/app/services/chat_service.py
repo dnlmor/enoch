@@ -87,6 +87,7 @@ def answer_question(
         completion_tokens=None,
         partial=False,
         not_covered=None,
+        llm_timings=None,
     ):
         done = time.perf_counter()
         return ChatResult(
@@ -105,6 +106,7 @@ def answer_question(
                 "retrieval": (t_retrieved - started) * 1000,
                 "generation": (done - t_retrieved) * 1000,
                 "total": (done - started) * 1000,
+                **(llm_timings or {}),
             },
         )
 
@@ -130,6 +132,14 @@ def answer_question(
         response.completion_tokens,
         partial=validated.partial,
         not_covered=validated.not_covered,
+        llm_timings={
+            k: v
+            for k, v in (
+                ("llm_prompt_eval", response.prompt_eval_ms),
+                ("llm_decode", response.eval_ms),
+            )
+            if v is not None
+        },
     )
 
 

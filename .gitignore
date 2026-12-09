@@ -31,3 +31,10 @@ supabase/.branches/
 # Editors
 .idea/
 .vscode/
+
+# Benchmark: downloaded/generated PDFs and raw run results (see data/evaluation/SOURCES.md)
+/data/evaluation/documents/
+/data/evaluation/results/
+
+# Files handed over for manual review (protected files such as the Makefile)
+/_to_review/
