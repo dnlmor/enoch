@@ -75,4 +75,7 @@ export const ANSWER = {
   },
   usage: { prompt_tokens: 2000, completion_tokens: 20 },
   timings_ms: { retrieval: 400, generation: 9000, total: 9400 },
+  conversation_id: null,
+  message_id: null,
+  standalone_question: null,
 }

@@ -1,12 +1,26 @@
+from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Response, UploadFile, status
+from pydantic import BaseModel
 
-from app.api.dependencies import AppSettings, EmbedderDep, OwnerId, Repository, Storage
-from app.core.errors import FileTooLargeError, NotFoundError
+from app.api.dependencies import (
+    LLM,
+    AppSettings,
+    Conversations,
+    EmbedderDep,
+    OwnerId,
+    Repository,
+    Storage,
+)
+from app.core.errors import FileTooLargeError, LLMUnavailableAPIError, NotFoundError
+from app.db.conversations import SummaryRecord
+from app.generation.llm_client import LLMUnavailableError
 from app.schemas.documents import DocumentList, DocumentOut
 from app.services.document_service import delete_document, upload_document
 from app.services.ingestion_service import process_document
+from app.services.summary_service import summarize_document
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -73,3 +87,65 @@ def delete(
         repository=repository, storage=storage, owner_id=owner_id, document_id=document_id
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class SummaryOut(BaseModel):
+    document_id: UUID
+    summary: str
+    citations: list[dict[str, Any]]
+    model: str
+    created_at: datetime
+    # The summary was written from this many of the document's passages.
+    passages_used: int
+    passages_total: int
+
+
+def _summary_out(record: SummaryRecord) -> SummaryOut:
+    return SummaryOut(
+        document_id=record.document_id,
+        summary=record.summary,
+        citations=record.citations,
+        model=record.model,
+        created_at=record.created_at,
+        passages_used=record.passages_used,
+        passages_total=record.passages_total,
+    )
+
+
+@router.get("/{document_id}/summary", response_model=SummaryOut)
+def get_summary(
+    document_id: UUID, owner_id: OwnerId, repository: Repository, conversations: Conversations
+) -> SummaryOut:
+    """The saved summary, or 404 if none has been created yet."""
+    if repository.get(owner_id, document_id) is None:
+        raise NotFoundError("Document not found.")
+    record = conversations.get_summary(owner_id, document_id)
+    if record is None:
+        raise NotFoundError("No summary yet.")
+    return _summary_out(record)
+
+
+@router.post("/{document_id}/summary", response_model=SummaryOut)
+def create_summary(
+    document_id: UUID,
+    owner_id: OwnerId,
+    repository: Repository,
+    conversations: Conversations,
+    embedder: EmbedderDep,
+    llm: LLM,
+    settings: AppSettings,
+) -> SummaryOut:
+    """Write (or rewrite) the document's summary with the language model, then save it."""
+    try:
+        record = summarize_document(
+            documents=repository,
+            conversations=conversations,
+            embedder=embedder,
+            llm=llm,
+            owner_id=owner_id,
+            document_id=document_id,
+            options=settings.generation,
+        )
+    except LLMUnavailableError as exc:
+        raise LLMUnavailableAPIError(str(exc)) from exc
+    return _summary_out(record)

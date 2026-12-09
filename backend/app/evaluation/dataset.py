@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.evaluation.metrics import Evidence
+from app.generation.followup import Turn
 
 Expect = Literal["answer", "partial", "abstain"]
 
@@ -24,6 +25,7 @@ ITEM_TYPES = {
     "cross_document",  # needs more than one document
     "unanswerable",  # not in the documents: must abstain
     "partial",  # part answerable, part not
+    "follow_up",  # a vague question that only makes sense after earlier turns
 }
 
 
@@ -52,6 +54,7 @@ class Item:
     forbidden: tuple[str, ...] = ()
     notes: str = ""
     status: str = "draft"  # "draft" until Daniel has reviewed it, then "reviewed"
+    history: tuple[Turn, ...] = ()  # earlier turns, oldest first (follow_up items)
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,7 @@ def _item(entry: dict) -> Item:
             forbidden=tuple(entry.get("forbidden", [])),
             notes=entry.get("notes", ""),
             status=entry.get("status", "draft"),
+            history=tuple(Turn(h["question"], h["answer"]) for h in entry.get("history", [])),
         )
     except KeyError as exc:
         raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc
@@ -117,5 +121,7 @@ def validate(benchmark: Benchmark) -> None:
             raise BenchmarkError(f"{where}: answerable items need evidence and facts")
         if any(not e.pages or min(e.pages) < 1 for e in item.evidence):
             raise BenchmarkError(f"{where}: pages are physical PDF pages, counted from 1")
+        if (item.type == "follow_up") != bool(item.history):
+            raise BenchmarkError(f"{where}: follow_up items (and only they) have a history")
         if item.status not in ("draft", "reviewed"):
             raise BenchmarkError(f"{where}: status must be draft or reviewed")

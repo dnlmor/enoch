@@ -47,6 +47,53 @@ export interface ChatResponse {
   }
   usage: { prompt_tokens: number | null; completion_tokens: number | null }
   timings_ms: Record<string, number>
+  conversation_id: string | null
+  message_id: string | null
+  /** How a follow-up was understood (rewritten as a standalone question), if it was. */
+  standalone_question: string | null
+}
+
+/** The parts of an answer the chat shows; saved messages carry only these. */
+export type AnswerView = Pick<
+  ChatResponse,
+  'answer' | 'abstained' | 'abstention_reason' | 'partial' | 'not_covered' | 'citations'
+> & { standalone_question?: string | null }
+
+export interface ConversationSummary {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+  message_count: number
+}
+
+export interface StoredMessage {
+  id: string
+  position: number
+  question: string
+  standalone_question: string | null
+  answer: string
+  abstained: boolean
+  abstention_reason: string | null
+  partial: boolean
+  not_covered: string | null
+  citations: Citation[]
+  document_ids: string[]
+  created_at: string
+}
+
+export interface ConversationDetail extends ConversationSummary {
+  messages: StoredMessage[]
+}
+
+export interface DocumentSummary {
+  document_id: string
+  summary: string
+  citations: Citation[]
+  model: string
+  created_at: string
+  passages_used: number
+  passages_total: number
 }
 
 export type ChatStage = 'retrieving' | 'generating' | 'validating'

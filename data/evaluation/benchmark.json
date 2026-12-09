@@ -606,10 +606,12 @@
           "statements"
         ],
         [
-          "supported"
+          "supported",
+          "inferred"
         ]
       ],
-      "status": "draft"
+      "status": "draft",
+      "notes": "The paper uses both 'supported' and 'inferred' for this step."
     },
     {
       "id": "rg-05",
@@ -1592,6 +1594,238 @@
       ],
       "type": "unanswerable",
       "expect": "abstain",
+      "status": "draft"
+    },
+    {
+      "id": "fu-01",
+      "question": "After instituting the outcomes of the first one, which function do most users start with?",
+      "documents": [
+        "nist"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "What are the four functions of the AI RMF Core?",
+          "answer": "The four functions are Govern, Map, Measure and Manage."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            26
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "map"
+        ]
+      ],
+      "notes": "'the first one' = GOVERN.",
+      "status": "draft"
+    },
+    {
+      "id": "fu-02",
+      "question": "How is the first one computed?",
+      "documents": [
+        "ragas"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "Which three quality aspects does Ragas evaluate?",
+          "answer": "Faithfulness, answer relevance and context relevance."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "ragas",
+          "pages": [
+            3
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "statements"
+        ],
+        [
+          "supported",
+          "inferred"
+        ]
+      ],
+      "notes": "'the first one' = faithfulness. The paper uses both 'supported' and 'inferred' for this step.",
+      "status": "draft"
+    },
+    {
+      "id": "fu-03",
+      "question": "Which of them did the authors find hardest to evaluate?",
+      "documents": [
+        "ragas"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "Which three quality aspects does Ragas evaluate?",
+          "answer": "Faithfulness, answer relevance and context relevance."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "ragas",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "context relevance"
+        ]
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "fu-04",
+      "question": "What role does the second founder have now?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "Who founded Northwind Coffee Roasters?",
+          "answer": "Amelie Roux and Tomasz Novak founded it in 2014."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            1
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "chief operating officer",
+          "COO"
+        ]
+      ],
+      "notes": "'the second founder' = Tomasz Novak.",
+      "status": "draft"
+    },
+    {
+      "id": "fu-05",
+      "question": "And the year before?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "What was Northwind's revenue in Germany in 2025?",
+          "answer": "9.8 million euros."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "8.6"
+        ]
+      ],
+      "notes": "Temporal follow-up: 2024 figure.",
+      "status": "draft"
+    },
+    {
+      "id": "fu-06",
+      "question": "Who proposed it, and when?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "What do the letters of the AIDA model stand for?",
+          "answer": "Attention, Interest, Desire and Action."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "lecture",
+          "pages": [
+            3
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Elmo Lewis"
+        ],
+        [
+          "1898"
+        ]
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "fu-07",
+      "question": "How much of the grade is it worth?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "follow_up",
+      "expect": "answer",
+      "history": [
+        {
+          "question": "When is the MKT-512 final exam?",
+          "answer": "On 14 January 2027 at 9:00 in room B204."
+        }
+      ],
+      "evidence": [
+        {
+          "document": "lecture",
+          "pages": [
+            8
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "35"
+        ]
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "fu-08",
+      "question": "Is it open book?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "follow_up",
+      "expect": "abstain",
+      "history": [
+        {
+          "question": "When is the MKT-512 final exam?",
+          "answer": "On 14 January 2027 at 9:00 in room B204."
+        }
+      ],
+      "notes": "The slides do not say.",
       "status": "draft"
     }
   ]

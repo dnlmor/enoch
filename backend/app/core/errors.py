@@ -77,6 +77,12 @@ class LibraryFullError(AppError):
         )
 
 
+class SummaryNotVerifiedError(AppError):
+    status_code = 422
+    code = "summary_not_verified"
+    message = "Enoch could not write a summary it could verify against the document. Try again."
+
+
 class NoDocumentsSelectedError(AppError):
     status_code = 422
     code = "no_documents_selected"

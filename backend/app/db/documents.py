@@ -120,6 +120,10 @@ class DocumentRepository(Protocol):
 
     def filenames(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]: ...
 
+    def document_chunks(self, owner_id: UUID, document_id: UUID) -> list[ChunkHit]:
+        """All chunks of one owned document, in reading order (distance is 0)."""
+        ...
+
     def search_chunks(
         self,
         owner_id: UUID,
@@ -317,6 +321,29 @@ class PostgresDocumentRepository:
                 (owner_id, document_ids),
             ).fetchall()
         return {r["id"]: r["status"] for r in rows}
+
+    def document_chunks(self, owner_id: UUID, document_id: UUID) -> list[ChunkHit]:
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                """select c.id, c.document_id, d.filename, c.chunk_index, c.page_numbers, c.text
+                   from chunks c
+                   join documents d on d.id = c.document_id and d.owner_id = c.owner_id
+                   where c.owner_id = %s and c.document_id = %s
+                   order by c.chunk_index""",
+                (owner_id, document_id),
+            ).fetchall()
+        return [
+            ChunkHit(
+                chunk_id=r["id"],
+                document_id=r["document_id"],
+                filename=r["filename"],
+                chunk_index=r["chunk_index"],
+                page_numbers=list(r["page_numbers"]),
+                text=r["text"],
+                distance=0.0,
+            )
+            for r in rows
+        ]
 
     def filenames(self, owner_id: UUID, document_ids: list[UUID]) -> dict[UUID, str]:
         with connection(self._pool) as conn:

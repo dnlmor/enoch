@@ -7,10 +7,18 @@ interface ChatInputProps {
   disabledReason?: string
   /** Number of documents that will be searched, shown in the placeholder. */
   documentCount?: number
+  /** Replaces the default placeholder, e.g. "Ask a follow-up…" inside a conversation. */
+  placeholderOverride?: string
   onSubmit: (question: string) => void
 }
 
-export function ChatInput({ disabled, disabledReason, documentCount, onSubmit }: ChatInputProps) {
+export function ChatInput({
+  disabled,
+  disabledReason,
+  documentCount,
+  placeholderOverride,
+  onSubmit,
+}: ChatInputProps) {
   const [value, setValue] = useState('')
   const boxRef = useRef<HTMLTextAreaElement>(null)
   const canSend = !disabled && value.trim().length > 0
@@ -42,9 +50,11 @@ export function ChatInput({ disabled, disabledReason, documentCount, onSubmit }:
   const placeholder =
     disabled && disabledReason
       ? disabledReason
-      : documentCount
-        ? `Ask about ${documentCount === 1 ? '1 document' : `${documentCount} documents`}…`
-        : 'Ask about your documents…'
+      : placeholderOverride
+        ? placeholderOverride
+        : documentCount
+          ? `Ask about ${documentCount === 1 ? '1 document' : `${documentCount} documents`}…`
+          : 'Ask about your documents…'
 
   return (
     <form onSubmit={submit} className="px-4 pt-2 pb-4">

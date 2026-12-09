@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 
 from app.core.config import Settings, get_settings
+from app.db.conversations import ConversationRepository, PostgresConversationRepository
 from app.db.documents import DocumentRepository, PostgresDocumentRepository
 from app.generation.llm_client import ChatModel
 from app.ingestion.embedder import Embedder
@@ -19,6 +20,10 @@ def get_owner_id(settings: Annotated[Settings, Depends(get_settings)]) -> UUID:
 
 def get_document_repository(request: Request) -> DocumentRepository:
     return PostgresDocumentRepository(request.app.state.db_pool)
+
+
+def get_conversation_repository(request: Request) -> ConversationRepository:
+    return PostgresConversationRepository(request.app.state.db_pool)
 
 
 def get_storage(request: Request) -> FileStorage:
@@ -36,6 +41,7 @@ def get_llm(request: Request) -> ChatModel:
 OwnerId = Annotated[UUID, Depends(get_owner_id)]
 Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
+Conversations = Annotated[ConversationRepository, Depends(get_conversation_repository)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 LLM = Annotated[ChatModel, Depends(get_llm)]
 AppSettings = Annotated[Settings, Depends(get_settings)]

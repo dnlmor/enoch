@@ -4,7 +4,7 @@ import { DOCUMENTS_KEY } from '../../hooks/useDocuments'
 import { formatBytes } from '../../lib/format'
 import { ApiError, deleteDocument } from '../../services/api'
 import type { DocumentInfo } from '../../types/api'
-import { CheckIcon, FileIcon, TrashIcon } from '../ui/Icons'
+import { CheckIcon, FileIcon, SummaryIcon, TrashIcon } from '../ui/Icons'
 import { DocumentStatusBadge } from './DocumentStatusBadge'
 
 interface DocumentListProps {
@@ -12,9 +12,16 @@ interface DocumentListProps {
   selectedIds: Set<string>
   onToggle: (id: string) => void
   onDeleted: (id: string) => void
+  onSummary: (document: DocumentInfo) => void
 }
 
-export function DocumentList({ documents, selectedIds, onToggle, onDeleted }: DocumentListProps) {
+export function DocumentList({
+  documents,
+  selectedIds,
+  onToggle,
+  onDeleted,
+  onSummary,
+}: DocumentListProps) {
   if (documents.length === 0) {
     return (
       <p className="px-1 py-2 text-zinc-500">
@@ -31,6 +38,7 @@ export function DocumentList({ documents, selectedIds, onToggle, onDeleted }: Do
           selected={selectedIds.has(doc.id)}
           onToggle={() => onToggle(doc.id)}
           onDeleted={() => onDeleted(doc.id)}
+          onSummary={() => onSummary(doc)}
         />
       ))}
     </ul>
@@ -42,11 +50,13 @@ function DocumentRow({
   selected,
   onToggle,
   onDeleted,
+  onSummary,
 }: {
   doc: DocumentInfo
   selected: boolean
   onToggle: () => void
   onDeleted: () => void
+  onSummary: () => void
 }) {
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
@@ -107,7 +117,7 @@ function DocumentRow({
           )}
           {confirming && (
             <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-              <span className="text-zinc-600">Delete this PDF?</span>
+              <span className="text-zinc-600">Delete this PDF? Past chats keep their quotes.</span>
               <button
                 type="button"
                 onClick={() => remove.mutate()}
@@ -126,6 +136,17 @@ function DocumentRow({
             </div>
           )}
         </div>
+        {!confirming && ready && (
+          <button
+            type="button"
+            onClick={onSummary}
+            aria-label={`Summary of ${doc.filename}`}
+            title="Summary"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-zinc-200 hover:text-zinc-700 focus-visible:opacity-100"
+          >
+            <SummaryIcon width="14" height="14" />
+          </button>
+        )}
         {!confirming && (
           <button
             type="button"

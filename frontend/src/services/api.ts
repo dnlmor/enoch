@@ -2,7 +2,10 @@ import type {
   ApiErrorBody,
   ChatResponse,
   ChatStage,
+  ConversationDetail,
+  ConversationSummary,
   DocumentInfo,
+  DocumentSummary,
   HealthResponse,
 } from '../types/api'
 
@@ -81,13 +84,15 @@ export async function askQuestion(
   question: string,
   documentIds: string[],
   onStage: (stage: ChatStage) => void,
-  signal?: AbortSignal,
+  options: { conversationId?: string | null; signal?: AbortSignal } = {},
 ): Promise<ChatResponse> {
+  const body: Record<string, unknown> = { question, document_ids: documentIds }
+  if (options.conversationId) body.conversation_id = options.conversationId
   const response = await request('/chat/stages', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ question, document_ids: documentIds }),
-    signal,
+    body: JSON.stringify(body),
+    signal: options.signal,
   })
   if (!response.body) throw new ApiError(0, NETWORK_ERROR)
 
@@ -109,4 +114,35 @@ export async function askQuestion(
     if (done) break
   }
   throw new ApiError(0, { code: 'incomplete_response', message: 'The answer was interrupted.' })
+}
+
+export async function listConversations(): Promise<ConversationSummary[]> {
+  const body = (await (await request('/conversations')).json()) as {
+    conversations: ConversationSummary[]
+  }
+  return body.conversations
+}
+
+export async function getConversation(id: string): Promise<ConversationDetail> {
+  return (await request(`/conversations/${id}`)).json() as Promise<ConversationDetail>
+}
+
+export async function deleteConversation(id: string): Promise<void> {
+  await request(`/conversations/${id}`, { method: 'DELETE' })
+}
+
+/** The saved summary, or null if none has been written yet. */
+export async function getSummary(documentId: string): Promise<DocumentSummary | null> {
+  try {
+    return (await (await request(`/documents/${documentId}/summary`)).json()) as DocumentSummary
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+export async function createSummary(documentId: string): Promise<DocumentSummary> {
+  return (
+    await request(`/documents/${documentId}/summary`, { method: 'POST' })
+  ).json() as Promise<DocumentSummary>
 }

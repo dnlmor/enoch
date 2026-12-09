@@ -144,6 +144,23 @@ class InMemoryDocumentRepository:
     def statuses(self, owner_id, document_ids):
         return {d: self.docs[d].status for d in document_ids if self._owned(owner_id, d)}
 
+    def document_chunks(self, owner_id, document_id):
+        doc = self._owned(owner_id, document_id)
+        if doc is None:
+            return []
+        return [
+            ChunkHit(
+                chunk_id=_chunk_id(document_id, c.chunk_index),
+                document_id=document_id,
+                filename=doc.filename,
+                chunk_index=c.chunk_index,
+                page_numbers=c.page_numbers,
+                text=c.text,
+                distance=0.0,
+            )
+            for c in self.chunks.get(document_id, [])
+        ]
+
     def filenames(self, owner_id, document_ids):
         return {d: self.docs[d].filename for d in document_ids if self._owned(owner_id, d)}
 
@@ -293,3 +310,91 @@ class FakeLLM:
             raise self.error
         text = self.reply(messages) if callable(self.reply) else self.reply
         return LLMResponse(text=text, prompt_tokens=100, completion_tokens=20, duration_ms=5.0)
+
+
+class InMemoryConversationRepository:
+    """Conversations, messages and summaries in memory, owner-scoped like Postgres."""
+
+    def __init__(self) -> None:
+        self.conversations: dict = {}
+        self.messages_by_conv: dict = {}
+        self.summaries: dict = {}
+
+    def create(self, owner_id, title):
+        from app.db.conversations import ConversationRecord  # noqa: PLC0415
+
+        now = datetime.now(UTC)
+        record = ConversationRecord(uuid4(), owner_id, title, now, now)
+        self.conversations[record.id] = record
+        self.messages_by_conv[record.id] = []
+        return record
+
+    def list(self, owner_id):
+        from dataclasses import replace  # noqa: PLC0415
+
+        mine = [c for c in self.conversations.values() if c.owner_id == owner_id]
+        mine.sort(key=lambda c: c.updated_at, reverse=True)
+        return [replace(c, message_count=len(self.messages_by_conv[c.id])) for c in mine]
+
+    def get(self, owner_id, conversation_id):
+        c = self.conversations.get(conversation_id)
+        return c if c and c.owner_id == owner_id else None
+
+    def messages(self, owner_id, conversation_id):
+        if self.get(owner_id, conversation_id) is None:
+            return []
+        return list(self.messages_by_conv[conversation_id])
+
+    def add_message(self, owner_id, conversation_id, message):
+        from dataclasses import replace  # noqa: PLC0415
+
+        from app.db.conversations import MessageRecord  # noqa: PLC0415
+
+        conv = self.get(owner_id, conversation_id)
+        assert conv is not None
+        stored = MessageRecord(
+            id=uuid4(),
+            conversation_id=conversation_id,
+            position=len(self.messages_by_conv[conversation_id]),
+            question=message.question,
+            standalone_question=message.standalone_question,
+            answer=message.answer,
+            abstained=message.abstained,
+            abstention_reason=message.abstention_reason,
+            partial=message.partial,
+            not_covered=message.not_covered,
+            citations=message.citations,
+            document_ids=message.document_ids,
+            created_at=datetime.now(UTC),
+        )
+        self.messages_by_conv[conversation_id].append(stored)
+        self.conversations[conversation_id] = replace(conv, updated_at=datetime.now(UTC))
+        return stored
+
+    def delete(self, owner_id, conversation_id):
+        if self.get(owner_id, conversation_id) is None:
+            return False
+        del self.conversations[conversation_id]
+        del self.messages_by_conv[conversation_id]
+        return True
+
+    def get_summary(self, owner_id, document_id):
+        s = self.summaries.get(document_id)
+        return s[1] if s and s[0] == owner_id else None
+
+    def save_summary(
+        self, owner_id, document_id, summary, citations, model, passages_used, passages_total
+    ):
+        from app.db.conversations import SummaryRecord  # noqa: PLC0415
+
+        record = SummaryRecord(
+            document_id,
+            summary,
+            citations,
+            model,
+            datetime.now(UTC),
+            passages_used,
+            passages_total,
+        )
+        self.summaries[document_id] = (owner_id, record)
+        return record

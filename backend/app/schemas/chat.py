@@ -10,6 +10,8 @@ EXCERPT_CHARS = 280
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     document_ids: list[UUID]
+    # Continue an existing conversation; omit to start a new one.
+    conversation_id: UUID | None = None
 
     @field_validator("question")
     @classmethod
@@ -52,10 +54,19 @@ class ChatResponse(BaseModel):
     retrieval: RetrievalInfo
     usage: Usage
     timings_ms: dict[str, float]
+    conversation_id: UUID | None = None
+    message_id: UUID | None = None
+    # How Enoch understood a follow-up question (rewrite mode), when it was rewritten.
+    standalone_question: str | None = None
 
     @classmethod
-    def from_result(cls, r: ChatResult) -> ChatResponse:
+    def from_result(
+        cls, r: ChatResult, conversation_id: UUID | None = None, message_id: UUID | None = None
+    ) -> ChatResponse:
         return cls(
+            conversation_id=conversation_id,
+            message_id=message_id,
+            standalone_question=r.standalone_question,
             answer=r.answer,
             abstained=r.abstained,
             abstention_reason=r.abstention_reason,

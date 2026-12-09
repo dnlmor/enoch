@@ -4,50 +4,19 @@ Set TEST_DATABASE_URL to a disposable database (never enoch-dev!), e.g. the
 pgvector service container in CI. Skipped when the variable is not set.
 """
 
-import os
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from uuid import uuid4
 
 import psycopg
 import pytest
-from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
 from app.core.errors import LibraryFullError
 from app.db.documents import PostgresDocumentRepository
-from app.db.pool import configure_connection
 from app.ingestion.chunker import Chunk
 from app.ingestion.pdf_parser import PageText
 from tests.fakes import FakeEmbedder
 
 pytestmark = pytest.mark.integration
-
-MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase" / "migrations"
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
-
-
-@pytest.fixture(scope="module")
-def pool():
-    if not TEST_DATABASE_URL:
-        pytest.skip("TEST_DATABASE_URL not set")
-    if "supabase.com" in TEST_DATABASE_URL:
-        pytest.fail("Refusing to run destructive tests against a Supabase database")
-
-    with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
-        conn.execute("drop schema if exists public cascade; create schema public;")
-        conn.execute("create schema if not exists extensions")  # Supabase has it built in
-        for migration in sorted(MIGRATIONS.glob("*.sql")):
-            conn.execute(migration.read_text())
-
-    p = ConnectionPool(
-        TEST_DATABASE_URL,
-        kwargs={"row_factory": dict_row},
-        configure=configure_connection,
-        open=True,
-    )
-    yield p
-    p.close()
 
 
 @pytest.fixture

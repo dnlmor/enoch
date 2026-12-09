@@ -6,6 +6,7 @@ with a clear error instead of failing later on the first request.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, SecretStr, model_validator
@@ -76,6 +77,13 @@ class Settings(BaseSettings):
     retrieval_hybrid: bool = True
     # Put the question before the sources as well as after them in the prompt.
     prompt_question_first: bool = True
+    # Follow-up questions: "context" (previous question helps the search, last turns in
+    # the prompt) or "rewrite" (extra model call). Context won on the 7d benchmark:
+    # 8/8 vs 4/8 correct outcomes, about 1 s faster; rewriting copied facts from earlier
+    # answers into the question.
+    followup_mode: Literal["rewrite", "context"] = "context"
+    # Earlier turns of a conversation used for a follow-up.
+    history_turns: int = Field(default=3, ge=0, le=10)
     enable_debug_endpoints: bool = True
 
     health_check_timeout_seconds: float = 3.0

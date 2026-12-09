@@ -78,8 +78,13 @@ def select_sources(
 
 
 def build_messages(
-    question: str, sources: list[Source], *, question_first: bool = True
+    question: str,
+    sources: list[Source],
+    *,
+    question_first: bool = True,
+    history: str | None = None,
 ) -> list[dict[str, str]]:
+    """`history` is the rendered earlier conversation (context only, never a source)."""
     rendered = "\n\n".join(render_source(s) for s in sources)
     if question_first:
         # The question comes first so the sources are read with it in mind, and
@@ -90,6 +95,11 @@ def build_messages(
         )
     else:
         user = f"<sources>\n{rendered}\n</sources>\n\nQuestion: {question}"
+    if history:
+        user = (
+            "Earlier in this conversation (context only: answer only from the sources):\n"
+            f"{history}\n\n{user}"
+        )
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user},

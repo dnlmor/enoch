@@ -34,6 +34,16 @@ function App() {
       return next
     })
 
+  // Which conversation the chat shows (null = a new one), and a key that changes only
+  // when the user switches chats, so the chat window reloads without losing a new
+  // conversation's first answer.
+  const [conversationId, setConversationId] = useState<string | null>(null)
+  const [chatKey, setChatKey] = useState(0)
+  const openChat = (id: string | null) => {
+    setConversationId(id)
+    setChatKey((k) => k + 1)
+  }
+
   const readyIds = new Set(
     (documents.data ?? []).filter((d) => d.status === 'ready').map((d) => d.id),
   )
@@ -49,10 +59,24 @@ function App() {
           selectedIds={selectedIds}
           onToggle={toggle}
           onDeleted={removeFromSelection}
+          activeConversationId={conversationId}
+          onOpenConversation={(id) => {
+            if (id !== conversationId) openChat(id)
+          }}
+          onNewConversation={() => openChat(null)}
+          onConversationDeleted={(id) => {
+            if (id === conversationId) openChat(null)
+          }}
         />
       }
     >
-      <ChatWindow selectedIds={searchable} hasReadyDocuments={readyIds.size > 0} />
+      <ChatWindow
+        key={chatKey}
+        selectedIds={searchable}
+        hasReadyDocuments={readyIds.size > 0}
+        conversationId={conversationId}
+        onConversationStarted={setConversationId}
+      />
     </AppLayout>
   )
 }

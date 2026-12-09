@@ -46,6 +46,7 @@ from app.evaluation.metrics import (
     percentile,
     reciprocal_rank,
 )
+from app.generation.followup import context_search_query
 from app.generation.llm_client import OllamaClient
 from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.ingestion.validation import validate_pdf
@@ -107,6 +108,7 @@ class ItemResult:
     abstention_reason: str | None = None
     answer: str | None = None
     not_covered: str | None = None
+    standalone_question: str | None = None
     cited: list[dict[str, Any]] = field(default_factory=list)
     fact_recall: float | None = None
     citation_precision: float | None = None
@@ -157,7 +159,7 @@ def main() -> None:
             for key, doc_id in doc_ids.items()
         }
         results = [
-            _run_item(item, doc_ids, page_texts, repository, embedder, llm, settings)
+            _run_item(item, doc_ids, page_texts, repository, embedder, llm, settings, args.followup)
             for item in benchmark.items
         ]
         if llm is not None:
@@ -188,6 +190,12 @@ def _parse_args() -> argparse.Namespace:
         "--hybrid", choices=["on", "off"], help="override hybrid (vector + keyword) search"
     )
     parser.add_argument("--model", help="override the Ollama model")
+    parser.add_argument(
+        "--followup",
+        choices=["rewrite", "context", "none"],
+        default="context",
+        help="how follow-up items use their earlier turns (none = ignore the history)",
+    )
     parser.add_argument(
         "--question-first", choices=["on", "off"], help="override the prompt layout"
     )
@@ -311,8 +319,10 @@ def _run_item(
     embedder: SentenceTransformerEmbedder,
     llm: OllamaClient | None,
     settings: Settings,
+    followup: str = "rewrite",
 ) -> ItemResult:
     key_of = {v: k for k, v in doc_ids.items()}
+    strict = []
     selected = [doc_ids[d] for d in item.documents]
     result = ItemResult(
         id=item.id,
@@ -322,12 +332,17 @@ def _run_item(
         question=item.question,
     )
 
+    history = item.history if followup != "none" else ()
+    # Retrieval metrics: in rewrite mode the real query is only known after the model
+    # call, so the search for the curve uses the question with the previous one
+    # (context mode); the given-to-the-model metric is corrected after generation.
+    search_query = context_search_query(history, item.question) if history else item.question
     retrieval = retrieve(
         repository=repository,
         embedder=embedder,
         owner_id=EVAL_OWNER_ID,
         document_ids=selected,
-        question=item.question,
+        question=search_query,
         settings=settings.retrieval,
         top_k=RETRIEVAL_DEPTH,
     )
@@ -355,7 +370,7 @@ def _run_item(
             embedder=embedder,
             owner_id=EVAL_OWNER_ID,
             document_ids=selected,
-            question=item.question,
+            question=search_query,
             settings=settings.retrieval,
         )
         result.prompt_recall = evidence_recall(
@@ -381,6 +396,8 @@ def _run_item(
             question=item.question,
             retrieval_settings=settings.retrieval,
             options=options,
+            history=history,
+            followup="context" if followup == "none" else followup,
         )
     except Exception as exc:  # a failed item must not stop the whole run
         result.error = f"{type(exc).__name__}: {exc}"
@@ -390,6 +407,16 @@ def _run_item(
     result.outcome = "abstain" if chat.abstained else ("partial" if chat.partial else "answer")
     result.abstention_reason = chat.abstention_reason
     result.answer = chat.answer
+    result.standalone_question = chat.standalone_question
+    if history and strict:
+        # What the model was really given (after the rewrite, in rewrite mode).
+        result.prompt_recall = evidence_recall(
+            [
+                Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers), r.hit.text)
+                for r in chat.retrieval.results
+            ],
+            strict,
+        )
     result.not_covered = chat.not_covered
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
@@ -478,6 +505,7 @@ def _report(args, settings, benchmark, ingest_info, results) -> dict[str, Any]:
             "generation": asdict(settings.generation),
             "seed": None if args.retrieval_only else EVAL_SEED,
             "all_documents": args.all_documents,
+            "followup": args.followup,
         },
         "documents": ingest_info,
         "draft_items": sum(1 for i in benchmark.items if i.status == "draft"),
@@ -542,6 +570,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         "",
         f"Chunking {cfg['chunking']} · retrieval top_k={cfg['retrieval']['top_k']}"
         + f" · hybrid={'on' if cfg['retrieval']['hybrid'] else 'off'}"
+        + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),
         "",
         "| Metric | Value |",

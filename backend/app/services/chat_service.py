@@ -2,13 +2,19 @@
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
 from app.db.documents import DocumentRepository
 from app.generation.citations import validate_answer
+from app.generation.followup import (
+    Turn,
+    context_search_query,
+    render_history,
+    rewrite_question,
+)
 from app.generation.llm_client import ChatModel, GenerationOptions
 from app.generation.prompts import ABSTENTION_MESSAGE, Source, build_messages, select_sources
 from app.ingestion.embedder import Embedder
@@ -23,6 +29,7 @@ TOKENIZER_SAFETY_FACTOR = 1.25
 
 
 Stage = Literal["retrieving", "generating", "validating"]
+FollowupMode = Literal["rewrite", "context"]
 StageCallback = Callable[[Stage], None]
 
 
@@ -40,6 +47,8 @@ class ChatResult:
     prompt_tokens: int | None
     completion_tokens: int | None
     timings_ms: dict[str, float]
+    # The follow-up rewritten as a standalone question (rewrite mode), else None.
+    standalone_question: str | None = None
 
 
 def context_budget(options: GenerationOptions, question_tokens: int) -> int:
@@ -59,17 +68,35 @@ def answer_question(
     options: GenerationOptions,
     log_model_output: bool = False,
     on_stage: StageCallback | None = None,
+    history: Sequence[Turn] = (),
+    followup: FollowupMode = "rewrite",
 ) -> ChatResult:
-    """`on_stage` is called as each real stage begins (used for UI progress)."""
+    """`on_stage` is called as each real stage begins (used for UI progress).
+
+    `history` holds earlier turns of the conversation (oldest first). In "rewrite"
+    mode a follow-up is first rewritten as a standalone question; in "context" mode
+    the previous question helps the search and the turns are shown to the model.
+    """
     notify = on_stage or (lambda _stage: None)
     started = time.perf_counter()
     notify("retrieving")
+    standalone: str | None = None
+    prompt_question, search_query, history_text = question, question, None
+    rewrite_ms = 0.0
+    if history and followup == "rewrite":
+        t0 = time.perf_counter()
+        standalone = rewrite_question(llm, history, question, options)
+        rewrite_ms = (time.perf_counter() - t0) * 1000
+        prompt_question = search_query = standalone
+    elif history:
+        search_query = context_search_query(history, question)
+        history_text = render_history(history)
     retrieval = retrieve(
         repository=repository,
         embedder=embedder,
         owner_id=owner_id,
         document_ids=document_ids,
-        question=question,
+        question=search_query,
         settings=retrieval_settings,
     )
     t_retrieved = time.perf_counter()
@@ -77,7 +104,10 @@ def answer_question(
 
     # With question_first the question appears twice (before and after the sources).
     copies = 2 if options.question_first else 1
-    budget = context_budget(options, copies * embedder.count_tokens(question))
+    extra = copies * embedder.count_tokens(prompt_question)
+    if history_text:
+        extra += embedder.count_tokens(history_text)
+    budget = context_budget(options, extra)
     sources = select_sources(hits, embedder.count_tokens, budget)
 
     def result(
@@ -104,7 +134,9 @@ def answer_question(
             model=llm.model_name,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            standalone_question=standalone,
             timings_ms={
+                **({"rewrite": rewrite_ms} if standalone is not None else {}),
                 "retrieval": (t_retrieved - started) * 1000,
                 "generation": (done - t_retrieved) * 1000,
                 "total": (done - started) * 1000,
@@ -118,7 +150,9 @@ def answer_question(
         return result(ABSTENTION_MESSAGE, True, "no_relevant_sources", [])
 
     notify("generating")
-    messages = build_messages(question, sources, question_first=options.question_first)
+    messages = build_messages(
+        prompt_question, sources, question_first=options.question_first, history=history_text
+    )
     response = llm.chat(messages, options)
     notify("validating")
     validated = validate_answer(response.text, sources)

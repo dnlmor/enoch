@@ -52,6 +52,24 @@ export const CheckIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const ChatIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.75 3.25h10.5v7.5H7l-3 2.5v-2.5H2.75z" />
+  </Icon>
+)
+
+export const SummaryIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 4h10M3 7h10M3 10h6" />
+  </Icon>
+)
+
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m4 4 8 8M12 4l-8 8" />
+  </Icon>
+)
+
 export const MenuIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M2.75 4.5h10.5M2.75 8h10.5M2.75 11.5h10.5" />

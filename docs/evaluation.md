@@ -272,3 +272,35 @@ Remaining (2 of 59), both the model's judgement rather than Enoch's code:
 Not done on purpose: no prompt rule written for these two items. With 59 questions,
 rules aimed at single items would raise the score without making Enoch better on new
 documents. A larger model is the general remedy for reading errors.
+
+## Milestone 7d: follow-up questions
+
+8 `follow_up` items: a vague question ("How is the first one computed?", "And the year
+before?", "Is it open book?") after one earlier turn, including one the documents cannot
+answer. Two ways of using the conversation were compared (2026-12-09, M1 Pro):
+
+- **rewrite**: one extra model call rewrites the follow-up as a standalone question,
+  which is used for search and for the answer prompt;
+- **context**: no extra call; the previous question is added to the search query and the
+  earlier turns are shown to the model (citation markers removed).
+
+| | rewrite | context | rewrite, whole library | context, whole library |
+|---|---|---|---|---|
+| Correct outcome (8) | 4 | **8** | 6 | **8** |
+| Answer passage given to the model | 100% | 100% | 86% | **100%** |
+| Correct abstention (`fu-08`) | no | **yes** | no | **yes** |
+| False abstentions | 0% | 0% | 14% | **0%** |
+| Total time p50 | 6.3 s | **4.6 s** | 8.0 s | **5.9 s** |
+
+**Context mode is the default** (`FOLLOWUP_MODE=context`). Rewriting failed in two ways:
+it copied facts from the earlier answer into the new question (`fu-08`: "Is the exam on
+14 January 2027 at 9:00 in room B204 open book?"), so the model restated them and
+reported a partial answer instead of refusing; and the answers to rewritten questions
+picked up unnecessary "not covered" notes. It also costs about 1 s per follow-up.
+
+Retrieval only, with the whole library searched: ignoring the conversation gives the
+model the answer passage for 57% of follow-ups; adding the previous question to the
+search gives 100%.
+
+Answer-key fix: `fu-02` and `rg-04` now accept "inferred" as well as "supported"
+(the Ragas paper uses both for the same step); context mode's `fu-02` answer was correct.

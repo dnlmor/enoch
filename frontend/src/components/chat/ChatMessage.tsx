@@ -1,5 +1,5 @@
 import { ApiError } from '../../services/api'
-import type { ChatResponse, ChatStage } from '../../types/api'
+import type { AnswerView, ChatStage } from '../../types/api'
 import { EnochMark } from '../ui/Icons'
 import { ErrorBanner } from '../ui/ErrorBanner'
 import { AnswerText } from './AnswerText'
@@ -11,7 +11,7 @@ export interface Turn {
   question: string
   startedAt: number
   stage: ChatStage | null
-  response?: ChatResponse
+  response?: AnswerView
   error?: Error
 }
 
@@ -26,10 +26,17 @@ const ERROR_TITLES: Record<string, string> = {
 export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void }) {
   return (
     <article className="space-y-3" aria-label={`Question: ${turn.question}`}>
-      <div className="flex justify-end">
+      <div className="flex flex-col items-end gap-1">
         <p className="max-w-[80%] rounded-2xl rounded-br-md bg-zinc-900 px-3.5 py-2 text-[14.5px] leading-relaxed whitespace-pre-wrap text-white">
           {turn.question}
         </p>
+        {turn.response?.standalone_question &&
+          turn.response.standalone_question !== turn.question && (
+            <p className="max-w-[80%] text-right text-xs text-zinc-500">
+              Searched as:{' '}
+              <span className="text-zinc-700">{turn.response.standalone_question}</span>
+            </p>
+          )}
       </div>
       <div className="flex gap-2.5">
         <EnochMark className="mt-1 shrink-0" />

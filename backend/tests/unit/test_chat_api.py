@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import (
+    get_conversation_repository,
     get_document_repository,
     get_embedder,
     get_llm,
@@ -14,7 +15,13 @@ from app.core.config import get_settings
 from app.generation.llm_client import LLMUnavailableError
 from app.generation.prompts import ABSTENTION_MESSAGE
 from app.main import app
-from tests.fakes import FakeLLM, InMemoryDocumentRepository, InMemoryStorage, KeywordEmbedder
+from tests.fakes import (
+    FakeLLM,
+    InMemoryConversationRepository,
+    InMemoryDocumentRepository,
+    InMemoryStorage,
+    KeywordEmbedder,
+)
 from tests.fixtures.pdf_factory import make_pdf
 
 OWNER = uuid4()
@@ -28,7 +35,11 @@ def ctx():
     app.dependency_overrides[get_owner_id] = lambda: OWNER
     app.dependency_overrides[get_embedder] = lambda: KeywordEmbedder()
     app.dependency_overrides[get_llm] = lambda: llm
-    yield TestClient(app), repo, llm
+    convs = InMemoryConversationRepository()
+    app.dependency_overrides[get_conversation_repository] = lambda: convs
+    client = TestClient(app)
+    client.convs = convs  # for conversation tests
+    yield client, repo, llm
     app.dependency_overrides.clear()
 
 
