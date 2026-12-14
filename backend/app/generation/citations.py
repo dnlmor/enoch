@@ -7,7 +7,20 @@ are attached by the backend from retrieval, so the model cannot invent them.
 import re
 from dataclasses import dataclass
 
-from app.generation.prompts import ABSTENTION_MESSAGE, NOT_COVERED_PREFIX, Source
+from app.generation.calc import (
+    NUMBER_TOKEN,
+    CalculationError,
+    check_written_arithmetic,
+    numbers_in,
+    render_calculations,
+    unsupported_numbers,
+)
+from app.generation.prompts import (
+    ABSTENTION_MESSAGE,
+    NOT_COVERED_PREFIX,
+    REASONING_HEADING,
+    Source,
+)
 
 # [S1], [S1, S2], [S1; S3] ...
 _CITATION_GROUP = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\]", re.IGNORECASE)
@@ -22,9 +35,19 @@ class ValidatedAnswer:
     reason: str | None  # why the answer was replaced or withheld
     partial: bool = False  # some parts of the question are not covered by the sources
     not_covered: str | None = None  # the model's description of the missing parts
+    reasoning: bool = False  # the answer has a "Reasoning:" section
+    calculations: int = 0  # {{calc}} blocks computed by the backend
+    dropped_reasoning: bool = False  # an uncited reasoning section was removed
+    detail: str | None = None  # what exactly was wrong, for a repair request to the model
+    dropped_sentences: int = 0  # sentences removed for unsupported numbers (last attempt)
 
 
-def validate_answer(raw: str, sources: list[Source]) -> ValidatedAnswer:
+def validate_answer(
+    raw: str, sources: list[Source], question: str = "", *, drop_unsupported: bool = False
+) -> ValidatedAnswer:
+    """Checks an answer against its sources. With `drop_unsupported` (the model's last
+    attempt), sentences with wrong arithmetic or unsupported numbers are removed instead
+    of withholding the whole answer; it is withheld only if nothing cited remains."""
     text = raw.strip()
     by_id = {s.source_id: s for s in sources}
 
@@ -35,12 +58,55 @@ def validate_answer(raw: str, sources: list[Source]) -> ValidatedAnswer:
     if any(c not in by_id for c in _cited_ids(text)):
         return _abstain("invalid_citation")
 
+    # Arithmetic is computed here, from numbers in the sources or the question only.
+    grounded = numbers_in(question)
+    for source in sources:
+        grounded |= numbers_in(source.hit.text)
+    try:
+        computed = render_calculations(text, grounded)
+    except CalculationError as exc:
+        return _abstain(exc.reason, str(exc))
+    text = computed.text
+    wrong = check_written_arithmetic(text)
+    dropped_count = 0
+    if wrong is not None and drop_unsupported:
+        text, dropped_count = _drop_sentences(
+            text, lambda sentence: check_written_arithmetic(sentence) is not None
+        )
+        wrong = check_written_arithmetic(text)
+        if not _cited_ids(text):
+            return _abstain("wrong_calculation", "nothing cited remained after removing sentences")
+    if wrong is not None:
+        return _abstain("wrong_calculation", f"the calculation {wrong!r} is wrong")
+    text, reasoning, dropped = _normalise_reasoning(text)
+
     answered, partial, not_covered = _split_partial(text)
     cited_ids = _cited_ids(answered)
     if not cited_ids:
         # Nothing supported remains (e.g. "I couldn't find X or Y"): full abstention.
         reason = "model_abstained" if partial or _is_abstention(text) else "uncited_answer"
         return _abstain(reason)
+    # Every number in the answer (the "not covered" part may name what is missing) must
+    # come from the sources, the question, earlier turns or a calculation shown in the
+    # answer: a figure the model made up or misread is caught.
+    unsupported = unsupported_numbers(answered, grounded)
+    for _attempt in range(3):
+        if not unsupported or not drop_unsupported:
+            break
+        bad = set(unsupported)
+        answered, removed = _drop_sentences(
+            answered, lambda sentence, bad=bad: any(n in bad for n in _number_tokens(sentence))
+        )
+        dropped_count += removed
+        unsupported = unsupported_numbers(answered, grounded)
+    if dropped_count and not _cited_ids(answered):
+        return _abstain("ungrounded_number", "nothing cited remained after removing sentences")
+    if unsupported:
+        listed = ", ".join(dict.fromkeys(unsupported))
+        return _abstain(
+            "ungrounded_number", f"the number(s) {listed} are not in the sources or the question"
+        )
+
     text = answered
 
     # Normalise "[s1, S2]" to "[S1][S2]" so the UI can link each marker.
@@ -55,16 +121,77 @@ def validate_answer(raw: str, sources: list[Source]) -> ValidatedAnswer:
         reason=None,
         partial=partial,
         not_covered=not_covered,
+        reasoning=reasoning and REASONING_HEADING in normalised,
+        calculations=computed.calculations,
+        dropped_reasoning=dropped,
+        dropped_sentences=dropped_count,
     )
+
+
+# "Reasoning:", "**Reasoning:**", "## Enoch's reasoning" at the start of a line, on its
+# own or followed by the first point ("Reasoning: The total ...").
+_REASONING_LINE = re.compile(
+    r"^[ \t]*(?:#+[ \t]*)?\**[ \t]*(?:enoch['’]s[ \t]+)?reasoning[ \t]*\**[ \t]*:[ \t]*\**"
+    r"|^[ \t]*(?:#+[ \t]*)?\**[ \t]*(?:enoch['’]s[ \t]+)?reasoning[ \t]*\**[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _normalise_reasoning(text: str) -> tuple[str, bool, bool]:
+    """Gives the reasoning section one standard heading line, and removes it when it
+    cites nothing: reasoning must build on cited facts. Returns (text, has, dropped)."""
+    match = _REASONING_LINE.search(text)
+    if not match:
+        return text, False, False
+    before, after = text[: match.start()].rstrip(), text[match.end() :].strip()
+    # A "Not covered" note after the reasoning stays with the answer.
+    note = _NOT_COVERED_NOTE.search(after)
+    if note:
+        reasoning, tail = after[: note.start()].strip(), after[note.start() :]
+    else:
+        reasoning, tail = after, ""
+    if not reasoning:
+        return "\n\n".join(p for p in (before, tail) if p), False, False
+    if not _cited_ids(reasoning):
+        return "\n\n".join(p for p in (before, tail) if p), False, True
+    parts = [before, f"{REASONING_HEADING}\n{reasoning}", tail]
+    return "\n\n".join(p for p in parts if p), True, False
 
 
 # The "not covered" note, wherever the model puts it: on its own line (as asked) or at
 # the end of a sentence. It runs to the end of its line.
-_NOT_COVERED_NOTE = re.compile(rf"{re.escape(NOT_COVERED_PREFIX)}[ \t]*([^\n]*)", re.IGNORECASE)
+# The note runs to the end of its line, plus any list lines right below it
+# ("Not covered by the documents:\n- the chair\n- the venue").
+_NOT_COVERED_NOTE = re.compile(
+    rf"{re.escape(NOT_COVERED_PREFIX)}[ \t]*([^\n]*)((?:\n[ \t]*[-*•][^\n]*)*)", re.IGNORECASE
+)
 # A note that says nothing is missing ("none", "N/A", "all parts are covered").
 _EMPTY_NOTE = re.compile(
     r"^\W*(?:none|nothing|n/?a|not applicable|no parts?|"
     r"(?:all|every) parts? (?:is|are|was|were) (?:covered|answered))?\W*$",
+    re.IGNORECASE,
+)
+# A note that says nothing is missing and then explains why: "None. The question is
+# fully answered by the sources.", "None of the parts of the question were left
+# unanswered." ("None of the sources give the exchange rate" is a real gap: kept.)
+_NOTHING_MISSING_NOTE = re.compile(
+    r"^\W*(?:none|nothing|n/?a)\s*[.,;:!-]"
+    r"|^\W*none of the (?:parts|question)\b"
+    r"|^\W*no parts? of the question\b"
+    r"|(?<!not )\b(?:fully|completely|entirely) (?:answered|addressed|covered)\b"
+    # "... not stated directly, but it can be calculated from the figures above"
+    r"|\b(?:can|could) be (?:calculated|computed|derived|worked out|performed|done)\b"
+    r"|\b(?:the )?question (?:assumes|specifies|gives|provides)\b"
+    r"|\ball (?:the )?(?:requested |required )?(?:information|parts?) (?:is|are) "
+    r"(?:present|provided|available|covered|answered)\b",
+    re.IGNORECASE,
+)
+# A note about things the question never asked ("The question does not ask for ...",
+# "However, the question only asks for the total, which is covered").
+_UNASKED_NOTE = re.compile(
+    r"\b(?:question|user)\s+(?:does|did)\s+not\s+ask\b"
+    r"|\bnot\s+(?:asked|requested)\s+(?:for|in|by)\b"
+    r"|\b(?:question|user)\s+only\s+asks?\b",
     re.IGNORECASE,
 )
 _INLINE_ABSTENTION = re.compile(
@@ -94,8 +221,8 @@ def _split_partial(text: str) -> tuple[str, bool, str | None]:
     mid-line), the abstention sentence dropped into an answer, and uncited sentences
     saying something is not in the sources. A note that names nothing is ignored.
     """
-    notes = [m.group(1).strip() for m in _NOT_COVERED_NOTE.finditer(text)]
-    notes = [n for n in notes if not _EMPTY_NOTE.match(n)]
+    notes = [_note_text(m) for m in _NOT_COVERED_NOTE.finditer(text)]
+    notes = [n for n in notes if not _is_empty_note(n)]
     text = _NOT_COVERED_NOTE.sub("", text)
     partial = bool(notes) or bool(_INLINE_ABSTENTION.search(text))
     text = _INLINE_ABSTENTION.sub("", text)
@@ -118,6 +245,43 @@ def _split_partial(text: str) -> tuple[str, bool, str | None]:
     return text, partial, not_covered
 
 
+def _note_text(match: re.Match[str]) -> str:
+    items = [match.group(1).strip()] + [
+        re.sub(r"^[ \t]*[-*•][ \t]*", "", line).strip()
+        for line in match.group(2).split("\n")
+        if line.strip()
+    ]
+    return "; ".join(i.rstrip(";") for i in items if i)
+
+
+def _number_tokens(text: str) -> list[str]:
+    return [m.group(0) for m in NUMBER_TOKEN.finditer(text)]
+
+
+def _drop_sentences(text: str, is_bad) -> tuple[str, int]:
+    """Removes each sentence (or list line) for which `is_bad` is true."""
+    removed = 0
+
+    def drop(match: re.Match[str]) -> str:
+        nonlocal removed
+        if is_bad(match.group(0)):
+            removed += 1
+            return ""
+        return match.group(0)
+
+    text = _SENTENCE.sub(drop, text)
+    text = re.sub(r"(?m)^[ \t]*[-*•][ \t]*$\n?", "", text)  # empty list bullets
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
+
+
+def _is_empty_note(note: str) -> bool:
+    return bool(
+        _EMPTY_NOTE.match(note) or _NOTHING_MISSING_NOTE.search(note) or _UNASKED_NOTE.search(note)
+    )
+
+
 def _cited_ids(text: str) -> list[str]:
     return [
         source_id.upper()
@@ -132,5 +296,7 @@ def _is_abstention(text: str) -> bool:
     return simplified.strip().startswith(target)
 
 
-def _abstain(reason: str) -> ValidatedAnswer:
-    return ValidatedAnswer(text=ABSTENTION_MESSAGE, cited=[], abstained=True, reason=reason)
+def _abstain(reason: str, detail: str | None = None) -> ValidatedAnswer:
+    return ValidatedAnswer(
+        text=ABSTENTION_MESSAGE, cited=[], abstained=True, reason=reason, detail=detail
+    )

@@ -39,7 +39,7 @@ describe('App', () => {
 
     const answer = await screen.findByRole('article', { name: /Which region grew fastest/ })
     await within(answer).findByText(/Latin America grew fastest/)
-    expect(within(answer).getByRole('link', { name: 'Source 1' })).toBeInTheDocument()
+    expect(within(answer).getByRole('button', { name: /^Source 1:/ })).toBeInTheDocument()
     expect(sent).toEqual({ question: 'Which region grew fastest?', document_ids: ['doc-1'] })
   })
 

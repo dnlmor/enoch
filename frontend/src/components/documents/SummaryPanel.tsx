@@ -90,7 +90,16 @@ export function SummaryPanel({
             </div>
           ) : summary ? (
             <>
-              <AnswerText text={summary.summary} messageId={messageId} />
+              <AnswerText
+                text={summary.summary}
+                messageId={messageId}
+                citations={summary.citations}
+                onCite={(ids) => {
+                  const card = window.document.getElementById(`${messageId}-${ids[0]}`)
+                  card?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+                  card?.focus()
+                }}
+              />
               <CitationList citations={summary.citations} messageId={messageId} />
             </>
           ) : (

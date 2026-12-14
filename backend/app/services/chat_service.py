@@ -16,14 +16,21 @@ from app.generation.followup import (
     rewrite_question,
 )
 from app.generation.llm_client import ChatModel, GenerationOptions
-from app.generation.prompts import ABSTENTION_MESSAGE, Source, build_messages, select_sources
+from app.generation.prompts import (
+    ABSTENTION_MESSAGE,
+    Source,
+    build_messages,
+    repair_request,
+    select_sources,
+)
 from app.ingestion.embedder import Embedder
 from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
 
 logger = logging.getLogger(__name__)
 
-# Room for the system prompt, the question and formatting around the sources.
-PROMPT_OVERHEAD_TOKENS = 450
+# Room for the system prompt (about 760 tokens with the reasoning rules and examples),
+# the question and formatting around the sources.
+PROMPT_OVERHEAD_TOKENS = 850
 # The LLM's tokenizer differs from the embedding tokenizer; keep a safety margin.
 TOKENIZER_SAFETY_FACTOR = 1.25
 
@@ -49,6 +56,9 @@ class ChatResult:
     timings_ms: dict[str, float]
     # The follow-up rewritten as a standalone question (rewrite mode), else None.
     standalone_question: str | None = None
+    repaired: bool = False  # the model was asked once to fix its arithmetic
+    abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
+    dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
 
 
 def context_budget(options: GenerationOptions, question_tokens: int) -> int:
@@ -120,9 +130,15 @@ def answer_question(
         partial=False,
         not_covered=None,
         llm_timings=None,
+        repaired=False,
+        detail=None,
+        dropped_sentences=0,
     ):
         done = time.perf_counter()
         return ChatResult(
+            repaired=repaired,
+            abstention_detail=detail,
+            dropped_sentences=dropped_sentences,
             answer=answer,
             abstained=abstained,
             abstention_reason=reason,
@@ -155,10 +171,49 @@ def answer_question(
     )
     response = llm.chat(messages, options)
     notify("validating")
-    validated = validate_answer(response.text, sources)
+    # Numbers the answer may use besides the sources: the question and earlier turns
+    # (whose answers were checked when they were given).
+    grounding = "\n".join(
+        [question, prompt_question, *(f"{t.question}\n{t.answer}" for t in history)]
+    )
+    validated = validate_answer(response.text, sources, question=grounding)
+    repaired = False
+    if validated.reason in REPAIRABLE:
+        # One more try with the problem named (e.g. a sum done by hand and done wrong).
+        # The same prompt plus a short note, so the context does not grow; the new
+        # answer goes through every check again.
+        logger.info(
+            "Retrying once after a failed check (%s): %s", validated.reason, validated.detail
+        )
+        retry = [
+            *messages[:-1],
+            {
+                **messages[-1],
+                "content": messages[-1]["content"]
+                + "\n\n"
+                + repair_request(validated.detail or validated.reason),
+            },
+        ]
+        response = llm.chat(retry, options)
+        # Last attempt: sentences with unsupported numbers or wrong arithmetic are
+        # removed; the answer is withheld only if nothing cited remains.
+        validated = validate_answer(
+            response.text, sources, question=grounding, drop_unsupported=True
+        )
+        repaired = True
 
     if validated.abstained and validated.reason != "model_abstained":
         _log_rejection(validated.reason, sources, response.text, log_model_output)
+    elif validated.abstained:
+        # The model declined although it had sources: worth reviewing (passage IDs only).
+        logger.info("Model declined to answer. Sources: %s", _describe(sources))
+    if validated.dropped_sentences:
+        logger.info(
+            "Removed %d sentence(s) with unsupported numbers or wrong arithmetic",
+            validated.dropped_sentences,
+        )
+    if validated.dropped_reasoning:
+        logger.info("Uncited reasoning section removed from the answer")
 
     return result(
         validated.text,
@@ -169,6 +224,9 @@ def answer_question(
         response.completion_tokens,
         partial=validated.partial,
         not_covered=validated.not_covered,
+        repaired=repaired,
+        detail=validated.detail,
+        dropped_sentences=validated.dropped_sentences,
         llm_timings={
             k: v
             for k, v in (
@@ -183,8 +241,15 @@ def answer_question(
 def _log_rejection(
     reason: str | None, sources: list[Source], raw: str, include_output: bool
 ) -> None:
-    retrieved = ", ".join(f"{s.source_id}={s.hit.chunk_id}@{s.hit.distance:.3f}" for s in sources)
-    logger.warning("Answer withheld (%s). Sources: %s", reason, retrieved)
+    logger.warning("Answer withheld (%s). Sources: %s", reason, _describe(sources))
     if include_output:
         # Development aid only: model output can quote document text.
         logger.warning("Raw model output for withheld answer: %r", raw[:2000])
+
+
+# Problems the model can fix when told exactly what was wrong.
+REPAIRABLE = {"wrong_calculation", "ungrounded_number", "invalid_calculation"}
+
+
+def _describe(sources: list[Source]) -> str:
+    return ", ".join(f"{s.source_id}={s.hit.chunk_id}@{s.hit.distance:.3f}" for s in sources)

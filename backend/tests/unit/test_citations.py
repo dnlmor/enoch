@@ -6,10 +6,16 @@ from app.db.documents import ChunkHit
 from app.generation.citations import validate_answer
 from app.generation.prompts import ABSTENTION_MESSAGE, Source
 
+FIGURES = "0.95, 0.78, 2.2, 5 December 2026, 18 June 2026"
+
 
 def sources(n=3):
     return [
-        Source(f"S{i}", ChunkHit(uuid4(), uuid4(), "doc.pdf", i, [i], f"text {i}", 0.2))
+        # The figures that answers in these tests quote, so the number check passes.
+        Source(
+            f"S{i}",
+            ChunkHit(uuid4(), uuid4(), "doc.pdf", i, [i], f"text {i}: {FIGURES}", 0.2),
+        )
         for i in range(1, n + 1)
     ]
 
@@ -147,3 +153,176 @@ def test_gap_sentence_with_decimals_is_removed_whole():
     result = validate_answer(raw, sources())
     assert result.text == "GOVERN 2.2 covers training [S1]."
     assert result.not_covered == "GOVERN 2.4 is not described in the sources."
+
+
+def numbered_sources():
+    texts = ["Revenue by country, 2025: France 41.2, Belgium 12.7.", "Total revenue 69.8."]
+    return [
+        Source(f"S{i}", ChunkHit(uuid4(), uuid4(), "report.pdf", i, [i], t, 0.2))
+        for i, t in enumerate(texts, start=1)
+    ]
+
+
+def test_reasoning_section_is_kept_with_a_standard_heading():
+    raw = (
+        "France earned 41.2 million euros [S1].\n\n**Reasoning:**\n"
+        "France made up {{calc: 41.2 / 69.8 * 100}} percent of revenue [S1][S2]."
+    )
+    result = validate_answer(raw, numbered_sources())
+    assert not result.abstained and result.reasoning and result.calculations == 1
+    assert result.text == (
+        "France earned 41.2 million euros [S1].\n\nReasoning:\n"
+        "France made up 41.2 / 69.8 × 100 = 59.03 percent of revenue [S1][S2]."
+    )
+
+
+def test_uncited_reasoning_is_removed_but_the_cited_answer_stays():
+    raw = "France earned 41.2 million euros [S1].\nReasoning:\nCoffee is popular in France."
+    result = validate_answer(raw, numbered_sources())
+    assert not result.abstained and result.dropped_reasoning and not result.reasoning
+    assert result.text == "France earned 41.2 million euros [S1]."
+
+
+def test_reasoning_keeps_the_not_covered_note_last():
+    raw = (
+        "Revenue was 69.8 million euros [S2].\nReasoning:\nFrance led it [S1].\n"
+        "Not covered by the documents: the exchange rate to US dollars."
+    )
+    result = validate_answer(raw, numbered_sources())
+    assert result.partial and result.reasoning
+    assert result.not_covered == "the exchange rate to US dollars."
+    assert result.text.endswith("Reasoning:\nFrance led it [S1].")
+
+
+def test_a_calculation_with_an_outside_number_withholds_the_answer():
+    raw = "In dollars: {{calc: 69.8 * 1.17}} million [S2]."
+    result = validate_answer(raw, numbered_sources())
+    assert (result.abstained, result.reason) == (True, "ungrounded_number")
+
+
+def test_numbers_from_the_question_may_be_used():
+    raw = "With 8 percent growth: {{calc: 69.8 * 1.08}} million euros [S2]."
+    result = validate_answer(raw, numbered_sources(), question="If it grows by 8 percent?")
+    assert result.text == "With 8 percent growth: 69.8 × 1.08 = 75.38 million euros [S2]."
+
+
+def test_wrong_hand_written_arithmetic_withholds_the_answer():
+    raw = "Together they earned 41.2 + 12.7 = 55.9 million euros [S1]."
+    result = validate_answer(raw, numbered_sources())
+    assert (result.abstained, result.reason) == (True, "wrong_calculation")
+
+
+def test_reasoning_heading_followed_by_text_on_the_same_line():
+    raw = "Reasoning: France led with 41.2 million euros [S1]."
+    result = validate_answer(raw, numbered_sources())
+    assert result.reasoning
+    assert result.text == "Reasoning:\nFrance led with 41.2 million euros [S1]."
+
+
+def test_a_note_about_things_the_question_never_asked_is_ignored():
+    raw = (
+        "Revenue was 69.8 million euros [S2].\n"
+        "Not covered by the documents: The question does not ask for revenue in other "
+        "currencies, and the documents do not discuss the shape of the company."
+    )
+    result = validate_answer(raw, numbered_sources())
+    assert not result.partial and result.not_covered is None
+    assert result.text == "Revenue was 69.8 million euros [S2]."
+
+
+def test_a_failed_check_names_the_problem():
+    result = validate_answer("Sum: 41.2 + 12.7 = 55.9 [S1].", numbered_sources())
+    assert result.detail == "the calculation '41.2 + 12.7 = 55.9' is wrong"
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "None. The question is fully answered by the provided sources.",
+        "None of the parts of the question were left unanswered.",
+        "None of the parts of the question are missing. All requested information is present.",
+        "N/A - everything asked is covered.",
+        "The breakdown per country is not provided. However, the question only asks for the "
+        "total, which is covered.",
+    ],
+)
+def test_notes_saying_nothing_is_missing_do_not_make_a_full_answer_partial(note):
+    raw = f"Revenue was 69.8 million euros [S2].\nNot covered by the documents: {note}"
+    result = validate_answer(raw, numbered_sources())
+    assert not result.partial and result.not_covered is None
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "None of the sources give the exchange rate to US dollars.",
+        "The exchange rate is not covered.",
+        "Nothing about net profit.",
+    ],
+)
+def test_real_gaps_stay_partial(note):
+    raw = f"Revenue was 69.8 million euros [S2].\nNot covered by the documents: {note}"
+    assert validate_answer(raw, numbered_sources()).partial
+
+
+def test_a_number_from_nowhere_withholds_the_answer():
+    # rs-11 in the 2026-12-14 run: the working said 28.6, the answer said 28.5.
+    raw = "Without France it was 28.5 million euros [S1]. 69.8 - 41.2 = 28.6 [S1][S2]."
+    result = validate_answer(raw, numbered_sources())
+    assert (result.abstained, result.reason) == (True, "ungrounded_number")
+    assert "28.5" in result.detail
+
+
+def test_numbers_from_sources_question_and_shown_calculations_pass():
+    raw = (
+        "France made up 41.2 / 69.8 = 0.59 of revenue, about 59 percent [S1][S2]. "
+        "With 10 percent growth it would earn 69.8 × 1.1 = 76.78 million [S2]."
+    )
+    result = validate_answer(raw, numbered_sources(), question="And with 10 percent growth?")
+    assert not result.abstained, result.detail
+
+
+def test_a_note_saying_the_figure_can_be_calculated_is_not_a_gap():
+    raw = (
+        "France made up 41.2 / 69.8 = 0.59 of revenue [S1][S2].\n"
+        "Not covered by the documents: The exact share is not stated, but it can be "
+        "calculated from the figures."
+    )
+    assert not validate_answer(raw, numbered_sources()).partial
+
+
+def test_last_attempt_drops_only_sentences_with_unsupported_numbers():
+    # rs-11: the headline said 28.5, the working (kept) says 28.6.
+    raw = (
+        "Without France it would have been 28.5 million euros [S1].\n\n"
+        "Reasoning:\n- Total revenue was 69.8 and France 41.2 million euros [S1][S2].\n"
+        "- 69.8 - 41.2 = 28.6 million euros [S1][S2]."
+    )
+    assert validate_answer(raw, numbered_sources()).abstained
+    result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
+    assert not result.abstained and result.dropped_sentences == 1
+    assert "28.5" not in result.text and "69.8 - 41.2 = 28.6" in result.text
+
+
+def test_last_attempt_drops_a_wrong_equation():
+    raw = "France earned 41.2 million [S1]. Together: 41.2 + 12.7 = 55.9 million [S1]."
+    result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
+    assert not result.abstained and result.dropped_sentences == 1
+    assert result.text == "France earned 41.2 million [S1]."
+
+
+def test_last_attempt_withholds_when_nothing_cited_remains():
+    raw = "It would have been 28.5 million euros [S1]."
+    result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
+    assert (result.abstained, result.reason) == (True, "ungrounded_number")
+
+
+def test_a_not_covered_heading_with_a_list_below_takes_the_list():
+    # rs-07: the missing items were written as bullets under the heading.
+    raw = (
+        "Revenue was 69.8 million euros [S2].\n\n"
+        "Not covered by the documents:\n- the exchange rate\n- the 2026 forecast"
+    )
+    result = validate_answer(raw, numbered_sources())
+    assert result.partial and result.not_covered == "the exchange rate; the 2026 forecast"
+    assert result.text == "Revenue was 69.8 million euros [S2]."

@@ -97,7 +97,7 @@ describe('Conversations', () => {
 
     const turn = await screen.findByRole('article', { name: /Which region grew fastest/ })
     expect(within(turn).getByText(/Latin America grew fastest/)).toBeInTheDocument()
-    expect(within(turn).getByRole('link', { name: 'Source 1' })).toBeInTheDocument()
+    expect(within(turn).getByRole('button', { name: /^Source 1:/ })).toBeInTheDocument()
     expect(screen.getByLabelText('Ask a question about your documents')).toHaveAttribute(
       'placeholder',
       'Ask a follow-up…',

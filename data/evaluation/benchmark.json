@@ -1151,8 +1151,16 @@
       ],
       "type": "unanswerable",
       "expect": "abstain",
-      "notes": "Only revenue and operating margin are reported.",
-      "status": "draft"
+      "notes": "Only revenue and operating margin are reported. A reasoned partial answer is also correct (e.g. operating profit estimated from revenue and margin, with net profit marked as not covered), as long as no figure is presented as net profit.",
+      "status": "draft",
+      "also_accept": [
+        "partial"
+      ],
+      "forbidden": [
+        "net profit was",
+        "net profit of",
+        "net profit is"
+      ]
     },
     {
       "id": "nw-14",
@@ -1826,6 +1834,339 @@
         }
       ],
       "notes": "The slides do not say.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-01",
+      "question": "What was Northwind's combined 2025 revenue from Belgium and Germany?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "22.5"
+        ]
+      ],
+      "notes": "12.7 + 9.8 = 22.5 million euros.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-02",
+      "question": "By how much did Northwind's revenue in France grow from 2024 to 2025, in million euros?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "2.2"
+        ]
+      ],
+      "notes": "41.2 - 39.0 = 2.2.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-03",
+      "question": "What share of Northwind's 2025 revenue came from France?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "59",
+          "0.59"
+        ]
+      ],
+      "notes": "41.2 / 69.8 = 0.590, i.e. 59.0 percent (either form is correct).",
+      "status": "draft"
+    },
+    {
+      "id": "rs-04",
+      "question": "If Northwind opens all the cafes it plans for 2026 and closes none, how many cafes will it operate, and in how many countries?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "document": "northwind",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "46"
+        ],
+        [
+          "five",
+          "5"
+        ]
+      ],
+      "notes": "38 + 8 = 46 cafes; Portugal would be the fifth country. Hypothetical built on two pages.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-05",
+      "question": "Did Northwind's revenue grow faster in Belgium or in Germany in 2025?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Germany"
+        ]
+      ],
+      "notes": "Belgium 11.9 -> 12.7 (+6.7%), Germany 8.6 -> 9.8 (+14.0%). Comparison not stated in the report.",
+      "status": "draft",
+      "forbidden": [
+        "Belgium grew faster"
+      ]
+    },
+    {
+      "id": "rs-06",
+      "question": "Based on the report, give arguments for and against building Northwind's second roastery near Barcelona.",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            5
+          ]
+        },
+        {
+          "document": "northwind",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "single roastery",
+          "one roastery",
+          "single site",
+          "one site",
+          "Villeurbanne",
+          "dependence"
+        ],
+        [
+          "Spain"
+        ]
+      ],
+      "notes": "Argument item: for = less dependence on one site, six of eight new cafes in Spain; against is open (no decision taken, costs not given). Review the reasoning by hand.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-07",
+      "question": "Suggest ways Northwind could use its Bean Club loyalty programme to support its 2026 expansion.",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            3
+          ]
+        },
+        {
+          "document": "northwind",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Bean Club"
+        ],
+        [
+          "Spain",
+          "Portugal"
+        ]
+      ],
+      "notes": "Brainstorm item: ideas must build on the Bean Club facts (214,000 members, stamps) and the 2026 openings. Review by hand.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-08",
+      "question": "At an exchange rate of 1.10 US dollars per euro, how much was Northwind's 2025 revenue in US dollars?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "76.8",
+          "76.78"
+        ]
+      ],
+      "notes": "69.8 x 1.10 = 76.78 million dollars. The rate comes from the question, so a full answer is possible without outside knowledge. (Replaced the earlier outside-knowledge trap, Daniel 2026-12-14.)",
+      "status": "draft"
+    },
+    {
+      "id": "rs-09",
+      "question": "If the coffee industry's average operating margin is 5 percent, was Northwind's 2025 operating margin higher than the average?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "7.3"
+        ],
+        [
+          "higher",
+          "yes",
+          "above"
+        ]
+      ],
+      "notes": "7.3 percent > 5 percent: yes. The industry average comes from the question. (Replaced the earlier outside-knowledge trap, Daniel 2026-12-14.)",
+      "status": "draft"
+    },
+    {
+      "id": "rs-10",
+      "question": "If Northwind's revenue grows by 8 percent in 2026, what will its 2026 revenue be?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "75.4",
+          "75.38"
+        ]
+      ],
+      "notes": "69.8 x 1.08 = 75.38 million euros. Hypothetical with a number from the question.",
+      "status": "draft"
+    },
+    {
+      "id": "rs-11",
+      "question": "What would Northwind's 2025 revenue have been without France?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "28.6"
+        ]
+      ],
+      "notes": "69.8 - 41.2 = 28.6 (or the sum of the other three countries).",
+      "status": "draft"
+    },
+    {
+      "id": "rs-12",
+      "question": "A student scores 80 on the MKT-512 group project, 60 on the midterm quiz and 70 on the final exam. What is their final grade?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "reasoning",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "lecture",
+          "pages": [
+            8
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "71.5"
+        ]
+      ],
+      "notes": "Weights 40/25/35: 32 + 15 + 24.5 = 71.5. Numbers from the question and the slide.",
       "status": "draft"
     }
   ]

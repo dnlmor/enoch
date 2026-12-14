@@ -304,3 +304,54 @@ search gives 100%.
 
 Answer-key fix: `fu-02` and `rg-04` now accept "inferred" as well as "supported"
 (the Ragas paper uses both for the same step); context mode's `fu-02` answer was correct.
+
+## Reasoning gate (before 7e): reasoning from the documents
+
+Enoch may now reason with what the documents say: calculate, compare, answer "what if"
+questions, give arguments and ideas. Facts still come only from the documents. Reasoning
+goes in a separate "Reasoning:" section and each point cites the facts it builds on.
+
+Checks added in `app/generation/calc.py` and `citations.py`:
+
+- calculations written as `{{calc: ...}}` are computed by the backend (no `eval`), and
+  only numbers from the passages or the question may be used;
+- arithmetic the model writes by hand is checked to the precision it is written with;
+- **every number in an answer** must come from the passages, the question, earlier
+  turns, or a calculation shown in the answer (percentages, thousand/million scaling and
+  rounding allowed);
+- a failed check gets one retry with the problem named; if it fails again, only the
+  sentences with the bad number or sum are removed, and the answer is withheld only if
+  nothing cited remains.
+
+12 `reasoning` items were added (sums, differences, shares, a growth comparison,
+hypotheticals with numbers given in the question, arguments, ideas, a weighted grade);
+79 items in total. `nw-13` (net profit) may also be a reasoned partial answer, but no
+figure may be called net profit.
+
+### Answers (2026-12-14/15, M1 Pro, run in two halves: `--only ni- rg- x-` and `--only nw- lec- fu- rs-`)
+
+| | 7c/7d | reasoning gate |
+|---|---|---|
+| Correct outcome, all items | 97% (65/67) | **95% (75/79)** |
+| Correct outcome, the 67 earlier items | 65/67 | 64/67 |
+| Correct outcome, reasoning items | – | **11/12** |
+| Fact recall | 100% | 100% |
+| False abstentions | 0% | 0% |
+| Answers using a forbidden fact | 0% | 0% |
+| Answers retried after a failed check | – | 2 of 79 (`rs-07`, `rs-11`) |
+
+Misses: `ni-15`, `x-01` (notes about details the question did not ask for), `rg-06`
+(the known misreading from 7c), and `rs-11`, whose first answer said 28.5 million where
+its own working gave 28.6. The number check caught it; after the retry the wrong
+sentences were removed and the remaining answer (69.8 − 41.2 = 28.6) is correct, but a
+leftover note made it partial. `rs-07` (ideas) also had one sentence removed: an exact
+"25%" where the report says Spain grew by "roughly a quarter".
+
+What went wrong on the way, for the record: the first version of the rules made the model
+end almost every answer with "Not covered by the documents: None. The question is fully
+answered…", which counted as partial (52% correct outcome). Notes that say nothing is
+missing, or that a figure "can be calculated", are now ignored, and the prompt shows a
+plain-lookup example without reasoning.
+
+Limitation: the 4B model still prefers doing arithmetic by hand to writing
+`{{calc: ...}}`; the checks above make that safe, not the model.

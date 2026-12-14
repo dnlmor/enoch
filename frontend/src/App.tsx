@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChatWindow } from './components/chat/ChatWindow'
 import { DocumentSidebar } from './components/documents/DocumentSidebar'
+import { EvidenceProvider } from './components/evidence/EvidenceContext'
+import { useEvidence } from './hooks/useEvidence'
+import { EvidenceRail } from './components/evidence/EvidenceRail'
 import { AppLayout } from './components/layout/AppLayout'
 import { useDocuments } from './hooks/useDocuments'
 
 function App() {
+  return (
+    <EvidenceProvider>
+      <Workspace />
+    </EvidenceProvider>
+  )
+}
+
+function Workspace() {
+  const { railOpen, setRailOpen } = useEvidence()
   const documents = useDocuments()
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const seenReady = useRef<Set<string>>(new Set())
@@ -51,6 +63,9 @@ function App() {
 
   return (
     <AppLayout
+      rail={<EvidenceRail />}
+      railOpen={railOpen}
+      onCloseRail={() => setRailOpen(false)}
       sidebar={
         <DocumentSidebar
           documents={documents.data}

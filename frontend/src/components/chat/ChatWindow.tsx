@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { CONVERSATIONS_KEY, conversationKey } from '../../hooks/useConversations'
 import { askQuestion, getConversation } from '../../services/api'
 import type { StoredMessage } from '../../types/api'
+import { useEvidence } from '../../hooks/useEvidence'
 import { EmptyState } from '../ui/EmptyState'
 import { ErrorBanner } from '../ui/ErrorBanner'
 import { Spinner } from '../ui/Icons'
 import { ChatInput } from './ChatInput'
+import { evidenceOf } from '../../lib/sources'
 import { ChatMessage, type Turn } from './ChatMessage'
+import { SelectionToolbar } from './SelectionToolbar'
 
 const SAMPLE_QUESTIONS = [
   'What are the main findings?',
@@ -44,6 +47,9 @@ export function ChatWindow({
   const [turns, setTurns] = useState<Turn[]>([])
   const [activeId, setActiveId] = useState<string | null>(conversationId)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
+  const { show, pin, clear } = useEvidence()
   const busy = turns.some((t) => !t.response && !t.error)
 
   // Opening a saved conversation: load its turns once. A conversation that starts in
@@ -67,6 +73,15 @@ export function ChatWindow({
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
   }, [turns.length])
+
+  // The rail follows the latest answer with sources; a new chat starts with an empty rail.
+  const latest = [...turns]
+    .reverse()
+    .find((t) => t.response && !t.response.abstained && t.response.citations.length > 0)
+  useEffect(() => {
+    if (latest) show(evidenceOf(latest), { auto: true })
+  }, [latest, show])
+  useEffect(() => clear, [clear])
 
   function update(id: string, patch: Partial<Turn>) {
     setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...patch } : t)))
@@ -119,8 +134,8 @@ export function ChatWindow({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-4 pt-6 pb-2">
-        <div className="mx-auto max-w-3xl space-y-8">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pt-6 pb-2 sm:px-8">
+        <div className="mx-auto max-w-3xl space-y-10">
           {saved.isError && (
             <ErrorBanner
               title="Could not open this chat"
@@ -162,7 +177,21 @@ export function ChatWindow({
           <div ref={bottomRef} />
         </div>
       </div>
+      <SelectionToolbar
+        root={scrollRef}
+        onShowSources={(turnId, ids, text) => {
+          const turn = turns.find((t) => t.id === turnId)
+          if (turn) pin(evidenceOf(turn), { ids, claim: text })
+        }}
+        onAsk={(text) =>
+          setPrefill({
+            text: `Explain this in more detail: "${text.slice(0, 400)}"`,
+            nonce: Date.now(),
+          })
+        }
+      />
       <ChatInput
+        prefill={prefill}
         disabled={busy || disabledReason !== undefined}
         disabledReason={disabledReason}
         documentCount={selectedIds.length}

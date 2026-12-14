@@ -90,3 +90,15 @@ eval:
 	cd backend && EVAL_DATABASE_URL=$(EVAL_DB_URL) .venv/bin/python -m app.evaluation.run_eval \
 		--init-db --label $(LABEL) $(EVAL_ARGS); \
 		status=$$?; docker stop enoch-eval-db >/dev/null; exit $$status
+# --- Add to the Makefile -------------------------------------------------------------
+# 1) Append " dev" to the .PHONY list.
+# 2) Add this line to the help target:
+#	@echo "make dev           Run the API and the web app together (Ctrl+C stops both)"
+# 3) Add the block below (recipe lines must start with a TAB).
+
+# Runs dev-backend and dev-frontend in parallel in one terminal. Ctrl+C reaches both,
+# because they share the terminal's process group. Both stay bound to 127.0.0.1.
+dev:
+	@echo "API      http://127.0.0.1:8000/api/v1/health"
+	@echo "Web app  http://127.0.0.1:5173  (Ctrl+C stops both)"
+	@$(MAKE) --no-print-directory -j2 dev-backend dev-frontend

@@ -9,6 +9,8 @@ interface ChatInputProps {
   documentCount?: number
   /** Replaces the default placeholder, e.g. "Ask a follow-up…" inside a conversation. */
   placeholderOverride?: string
+  /** Text to place in the box (e.g. from "Ask about this"); a new nonce re-applies it. */
+  prefill?: { text: string; nonce: number }
   onSubmit: (question: string) => void
 }
 
@@ -17,6 +19,7 @@ export function ChatInput({
   disabledReason,
   documentCount,
   placeholderOverride,
+  prefill,
   onSubmit,
 }: ChatInputProps) {
   const [value, setValue] = useState('')
@@ -35,6 +38,19 @@ export function ChatInput({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Apply a new prefill while rendering (not in an effect), then focus the box.
+  const [appliedNonce, setAppliedNonce] = useState<number>()
+  if (prefill && prefill.nonce !== appliedNonce) {
+    setAppliedNonce(prefill.nonce)
+    setValue(prefill.text)
+  }
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || appliedNonce === undefined) return
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+  }, [appliedNonce])
 
   function submit(event?: FormEvent) {
     event?.preventDefault()

@@ -26,6 +26,7 @@ ITEM_TYPES = {
     "unanswerable",  # not in the documents: must abstain
     "partial",  # part answerable, part not
     "follow_up",  # a vague question that only makes sense after earlier turns
+    "reasoning",  # needs a calculation, comparison, hypothetical or argument from facts
 }
 
 
@@ -55,6 +56,13 @@ class Item:
     notes: str = ""
     status: str = "draft"  # "draft" until Daniel has reviewed it, then "reviewed"
     history: tuple[Turn, ...] = ()  # earlier turns, oldest first (follow_up items)
+    # Other outcomes that also count as correct, e.g. a reasoned partial answer where a
+    # refusal is expected (net profit can't be given, operating profit can be estimated).
+    also_accept: tuple[Expect, ...] = ()
+
+    @property
+    def accepted(self) -> tuple[str, ...]:
+        return (self.expect, *self.also_accept)
 
 
 @dataclass(frozen=True)
@@ -92,6 +100,7 @@ def _item(entry: dict) -> Item:
             notes=entry.get("notes", ""),
             status=entry.get("status", "draft"),
             history=tuple(Turn(h["question"], h["answer"]) for h in entry.get("history", [])),
+            also_accept=tuple(entry.get("also_accept", [])),
         )
     except KeyError as exc:
         raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc
@@ -108,6 +117,8 @@ def validate(benchmark: Benchmark) -> None:
             raise BenchmarkError(f"{where}: unknown type {item.type!r}")
         if item.expect not in ("answer", "partial", "abstain"):
             raise BenchmarkError(f"{where}: expect must be answer, partial or abstain")
+        if any(o not in ("answer", "partial", "abstain") for o in item.also_accept):
+            raise BenchmarkError(f"{where}: also_accept takes answer, partial or abstain")
         if not item.documents:
             raise BenchmarkError(f"{where}: no documents selected")
         unknown = [d for d in item.documents if d not in benchmark.documents]

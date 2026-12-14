@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ChatMessage, type Turn } from '../src/components/chat/ChatMessage'
+import { EvidenceProvider } from '../src/components/evidence/EvidenceContext'
+import { EvidenceRail } from '../src/components/evidence/EvidenceRail'
 import { ApiError } from '../src/services/api'
-import { ANSWER } from './utils'
+import { ANSWER, json, mockApi, renderWithClient } from './utils'
 
 const base: Turn = {
   id: 't1',
@@ -12,26 +14,75 @@ const base: Turn = {
 }
 
 describe('ChatMessage', () => {
-  it('renders the answer with linked markers and citation cards', () => {
+  it('shows each cited claim with a document-and-page chip', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
 
-    const marker = screen.getByRole('link', { name: 'Source 1' })
-    expect(marker).toHaveAttribute('href', '#t1-S1')
-    expect(document.getElementById('t1-S1')).toHaveTextContent('report.pdf')
-    expect(document.getElementById('t1-S1')).toHaveTextContent('pp. 2–3')
-    expect(screen.getByText(/fastest-growing region at 17.1%/)).toBeInTheDocument()
+    const chip = screen.getByRole('button', { name: 'Source 1: report.pdf, pp. 2–3' })
+    expect(chip).toHaveTextContent('report pp. 2–3')
+    expect(screen.getByText(/Latin America grew fastest/)).toBeInTheDocument()
+    expect(screen.getByText('Answered from your documents')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1 passage from 1 document' })).toBeInTheDocument()
   })
 
-  it('keeps adjacent markers as separate, spaced links', () => {
-    const response = { ...ANSWER, answer: 'Both regions grew [S1][S2] in 2025.' }
+  it('merges adjacent markers from the same document into one chip', () => {
+    const response = {
+      ...ANSWER,
+      answer: 'Both regions grew [S1][S2] in 2025.',
+      citations: [
+        ANSWER.citations[0],
+        { ...ANSWER.citations[0], source_id: 'S2', chunk_id: 'c2', page_numbers: [5] },
+      ],
+    }
     render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
 
-    const one = screen.getByRole('link', { name: 'Source 1' })
-    const two = screen.getByRole('link', { name: 'Source 2' })
-    expect(one.parentElement).toBe(two.parentElement)
-    expect(one.parentElement).toHaveClass('gap-0.5')
-    expect(one).toHaveTextContent('1')
-    expect(two).toHaveTextContent('2')
+    const chip = screen.getByRole('button', { name: /^Sources 1 and 2:/ })
+    expect(chip).toHaveTextContent('report pp. 2, 3, 5')
+  })
+
+  it('renders lines starting with dashes as a list with bold lead-ins', () => {
+    const response = {
+      ...ANSWER,
+      answer: 'Two regions stand out:\n- Latin America: grew 17.1% [S1].\n- Europe: grew 9% [S1].',
+    }
+    render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByText('Latin America:').tagName).toBe('STRONG')
+  })
+
+  it('brings a claim’s passage into focus in the sources rail', () => {
+    const response = {
+      ...ANSWER,
+      answer: 'Latin America grew fastest [S1]. Europe grew too [S2].',
+      citations: [
+        ANSWER.citations[0],
+        {
+          ...ANSWER.citations[0],
+          source_id: 'S2',
+          chunk_id: 'c2',
+          document_id: 'doc-2',
+          filename: 'europe.pdf',
+          page_numbers: [7],
+          excerpt: 'Europe grew by 9% in the same year.',
+        },
+      ],
+    }
+    render(
+      <EvidenceProvider>
+        <ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />
+        <EvidenceRail />
+      </EvidenceProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^Source 1:/ }))
+    const rail = screen.getByRole('list')
+    const [first, second] = within(rail).getAllByRole('listitem')
+    expect(first).not.toHaveClass('opacity-40')
+    expect(second).toHaveClass('opacity-40')
+    // Words shared by the claim and the passage are marked.
+    expect(within(first).getByText('fastest-growing').tagName).toBe('SPAN')
+    expect(within(first).getByText('Latin').tagName).toBe('MARK')
   })
 
   it('shows abstentions as a calm, normal answer', () => {
@@ -42,12 +93,32 @@ describe('ChatMessage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('explains which part of a partial answer is not covered', () => {
-    const response = { ...ANSWER, partial: true, not_covered: 'US CD sales in 2026.' }
+  it('sets Enoch’s reasoning apart from what the documents state', () => {
+    const response = {
+      ...ANSWER,
+      answer:
+        'Earth has 148.9 million km² of land [S1].\n\nReasoning:\nIf all land formed one island, it would cover about 148.9 million km², assuming none is lost [S1].',
+    }
     render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
 
-    expect(screen.getByText(/Partly answered/)).toBeInTheDocument()
-    expect(screen.getByText(/US CD sales in 2026/)).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: 'Enoch’s reasoning'.replace('’', "'") })
+    expect(within(section).getByText(/If all land formed one island/)).toBeInTheDocument()
+    expect(within(section).getByText(/don't state this directly/)).toBeInTheDocument()
+    expect(screen.getByText('Answered from your documents, with reasoning')).toBeInTheDocument()
+    expect(screen.queryByText('Reasoning:')).not.toBeInTheDocument()
+  })
+
+  it('flags a partial answer up front and offers an upload for the missing part', () => {
+    mockApi({ 'GET /documents': () => json({ documents: [] }) })
+    const response = { ...ANSWER, partial: true, not_covered: 'US CD sales in 2026.' }
+    renderWithClient(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
+
+    const status = screen.getByRole('button', { name: /Partly answered/ })
+    expect(status).toHaveTextContent('Missing: US CD sales in 2026.')
+    fireEvent.click(status)
+    expect(status).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/don't cover: US CD sales in 2026/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload a document' })).toBeInTheDocument()
   })
 
   it('shows the real stage while waiting', () => {

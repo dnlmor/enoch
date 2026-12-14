@@ -93,6 +93,7 @@ class ItemResult:
     expect: str
     status: str
     question: str
+    accepted: list[str] = field(default_factory=list)  # outcomes that count as correct
     retrieved: list[dict[str, Any]] = field(default_factory=list)
     recall_at_5: float | None = None
     recall_at_10: float | None = None
@@ -118,6 +119,9 @@ class ItemResult:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
+    repaired: bool = False  # the model got a second try after a failed arithmetic check
+    abstention_detail: str | None = None  # what failed a check, e.g. which number
+    dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
 
 
 def main() -> None:
@@ -330,6 +334,7 @@ def _run_item(
         expect=item.expect,
         status=item.status,
         question=item.question,
+        accepted=list(item.accepted),
     )
 
     history = item.history if followup != "none" else ()
@@ -418,6 +423,9 @@ def _run_item(
             strict,
         )
     result.not_covered = chat.not_covered
+    result.repaired = chat.repaired
+    result.abstention_detail = chat.abstention_detail
+    result.dropped_sentences = chat.dropped_sentences
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
     result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
@@ -464,15 +472,19 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "citation_evidence_recall": mean(
                     r.citation_evidence_recall for r in gen_answerable
                 ),
-                "correct_abstention_rate": _rate(
-                    gen_unanswerable, lambda r: r.outcome == "abstain"
+                "correct_outcome_rate": _rate([r for r in generated if not r.error], _outcome_ok),
+                "correct_abstention_rate": _rate(gen_unanswerable, _outcome_ok),
+                "false_abstention_rate": _rate(
+                    gen_answerable, lambda r: r.outcome == "abstain" and not _outcome_ok(r)
                 ),
-                "false_abstention_rate": _rate(gen_answerable, lambda r: r.outcome == "abstain"),
                 "partial_flag_on_full_answers": _rate(
-                    expected_full, lambda r: r.outcome == "partial"
+                    expected_full, lambda r: r.outcome == "partial" and not _outcome_ok(r)
                 ),
                 "partial_detected": _rate(expected_partial, lambda r: r.outcome == "partial"),
-                "forbidden_fact_rate": _rate(gen_answerable, lambda r: bool(r.forbidden_found)),
+                "forbidden_fact_rate": _rate(
+                    [r for r in generated if not r.error], lambda r: bool(r.forbidden_found)
+                ),
+                "retry_rate": _rate([r for r in generated if not r.error], lambda r: r.repaired),
                 "errors": sum(1 for r in results if r.error),
             }
         )
@@ -484,6 +496,10 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
             [r.prompt_tokens for r in generated if r.prompt_tokens], 0.5
         )
     return summary
+
+
+def _outcome_ok(r: ItemResult) -> bool:
+    return r.outcome in (r.accepted or [r.expect])
 
 
 def _rate(rows: list[ItemResult], predicate) -> float | None:
@@ -544,11 +560,13 @@ PCT_KEYS = [
     ("fact_recall", "Fact recall"),
     ("citation_precision", "Citation precision"),
     ("citation_evidence_recall", "Citation evidence recall"),
+    ("correct_outcome_rate", "Correct outcome (answer / partial / refusal)"),
     ("correct_abstention_rate", "Correct abstentions"),
     ("false_abstention_rate", "False abstentions"),
     ("partial_flag_on_full_answers", "'Partly answered' on full answers"),
     ("partial_detected", "Partial questions flagged partial"),
     ("forbidden_fact_rate", "Answers using a forbidden fact"),
+    ("retry_rate", "Answers retried after a failed arithmetic check"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
@@ -599,7 +617,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
     for type_, summary in report["by_type"].items():
         rows = [r for r in results if r.type == type_]
         ok = [r for r in rows if r.outcome is not None]
-        outcome_ok = sum(1 for r in ok if r.outcome == r.expect) / len(ok) if ok else None
+        outcome_ok = sum(1 for r in ok if _outcome_ok(r)) / len(ok) if ok else None
         lines.append(
             f"| {type_} | {len(rows)} | {_fmt(summary.get('recall_at_5'))} | "
             f"{_fmt(summary.get('strict_recall_at_5'))} | "
@@ -610,9 +628,10 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         r
         for r in results
         if (r.prompt_recall is not None and r.prompt_recall < 1)
-        or (r.outcome is not None and r.outcome != r.expect)
+        or (r.outcome is not None and not _outcome_ok(r))
         or (r.fact_recall is not None and r.fact_recall < 1)
         or r.forbidden_found
+        or r.dropped_sentences
         or r.error
     ]
     if misses:
@@ -621,12 +640,17 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             problems = []
             if r.prompt_recall is not None and r.prompt_recall < 1:
                 problems.append(f"answer passage given to the model {_fmt(r.prompt_recall)}")
-            if r.outcome is not None and r.outcome != r.expect:
-                problems.append(f"expected {r.expect}, got {r.outcome} ({r.abstention_reason})")
+            if r.outcome is not None and not _outcome_ok(r):
+                why = r.abstention_reason
+                if r.abstention_detail:
+                    why = f"{why}: {r.abstention_detail}"
+                problems.append(f"expected {r.expect}, got {r.outcome} ({why})")
             if r.fact_recall is not None and r.fact_recall < 1:
                 problems.append(f"facts {_fmt(r.fact_recall)}")
             if r.forbidden_found:
                 problems.append(f"forbidden {r.forbidden_found}")
+            if r.dropped_sentences:
+                problems.append(f"{r.dropped_sentences} sentence(s) removed")
             if r.error:
                 problems.append(r.error)
             lines.append(f"- **{r.id}** ({r.type}): {'; '.join(problems)}")

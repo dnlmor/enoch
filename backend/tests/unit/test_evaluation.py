@@ -137,6 +137,9 @@ def test_synthetic_answer_key_matches_the_generated_pdfs():
         if not item.evidence or any(e.document not in pages for e in item.evidence):
             continue
         evidence_text = " ".join(pages[e.document][n] for e in item.evidence for n in e.pages)
+        if item.type == "reasoning":
+            # Their facts are worked out (sums, shares), not printed on the page.
+            continue
         for fact in item.facts:
             assert any(contains(evidence_text, alt) for alt in fact), (item.id, fact)
         checked += 1

@@ -231,3 +231,51 @@ def test_partial_answers_are_flagged_in_the_response(ctx):
 
     assert (body["abstained"], body["partial"]) == (False, True)
     assert body["not_covered"] == "how leaves change colour."
+
+
+NUMBERS = ["Shop A sells 120 units per year.", "Shop B sells 85 units per year."]
+
+
+def test_wrong_hand_written_sum_gets_one_retry_with_the_problem_named(ctx):
+    client, _, llm = ctx
+    doc = upload(client, NUMBERS)
+    replies = iter(
+        [
+            "Together they sell 120 + 85 = 215 units [S1].",
+            "Together they sell {{calc: 120 + 85}} units [S1].",
+        ]
+    )
+    llm.reply = lambda _messages: next(replies)
+
+    body = ask(client, "How many units do both shops sell?", [doc]).json()
+
+    assert body["abstained"] is False
+    assert body["answer"] == "Together they sell 120 + 85 = 205 units [S1]."
+    assert len(llm.calls) == 2
+    retry_question = llm.calls[1][-1]["content"]
+    assert "'120 + 85 = 215' is wrong" in retry_question
+    assert len(llm.calls[1]) == len(llm.calls[0])  # same prompt size, plus a short note
+
+
+def test_a_second_failed_check_removes_the_bad_sentence(ctx):
+    client, _, llm = ctx
+    doc = upload(client, NUMBERS)
+    llm.reply = "Shop A sells 120 units [S1]. Together they sell 120 + 85 = 215 units [S1]."
+
+    body = ask(client, "How many units do both shops sell?", [doc]).json()
+
+    assert body["abstained"] is False
+    assert body["answer"] == "Shop A sells 120 units [S1]."
+    assert len(llm.calls) == 2
+
+
+def test_a_second_failed_check_withholds_when_nothing_cited_remains(ctx):
+    client, _, llm = ctx
+    doc = upload(client, NUMBERS)
+    llm.reply = "Together they sell 120 + 85 = 215 units [S1]."
+
+    body = ask(client, "How many units do both shops sell?", [doc]).json()
+
+    assert body["abstained"] is True
+    assert body["abstention_reason"] == "wrong_calculation"
+    assert len(llm.calls) == 2
