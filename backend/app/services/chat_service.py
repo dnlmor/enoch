@@ -18,8 +18,10 @@ from app.generation.followup import (
 from app.generation.llm_client import ChatModel, GenerationOptions
 from app.generation.prompts import (
     ABSTENTION_MESSAGE,
+    JUDGEMENT_HINT,
     Source,
     build_messages,
+    is_judgement_question,
     repair_request,
     select_sources,
 )
@@ -117,6 +119,8 @@ def answer_question(
     extra = copies * embedder.count_tokens(prompt_question)
     if history_text:
         extra += embedder.count_tokens(history_text)
+    if is_judgement_question(prompt_question):
+        extra += embedder.count_tokens(JUDGEMENT_HINT)
     budget = context_budget(options, extra)
     sources = select_sources(hits, embedder.count_tokens, budget)
 

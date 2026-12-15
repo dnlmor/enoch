@@ -48,6 +48,7 @@ from app.evaluation.metrics import (
 )
 from app.generation.followup import context_search_query
 from app.generation.llm_client import OllamaClient
+from app.generation.prompts import REASONING_HEADING
 from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.ingestion.validation import validate_pdf
 from app.retrieval.retriever import retrieve
@@ -432,7 +433,7 @@ def _run_item(
     result.prompt_tokens = chat.prompt_tokens
     result.completion_tokens = chat.completion_tokens
     if item.expect != "abstain" and not chat.abstained:
-        result.fact_recall = fact_recall(chat.answer, item.facts)
+        result.fact_recall = fact_recall(_scored_text(item, chat.answer), item.facts)
         result.citation_precision = citation_precision(cited, item.evidence)
         result.citation_evidence_recall = evidence_recall(cited, item.evidence)
     elif item.expect != "abstain":
@@ -440,6 +441,14 @@ def _run_item(
     result.forbidden_found = forbidden_hits(chat.answer, item.forbidden)
     logger.info("%-14s expect=%-7s got=%-7s", item.id, item.expect, result.outcome)
     return result
+
+
+def _scored_text(item: Item, answer: str) -> str:
+    """For judgement questions the verdict must be in the direct answer: a reasoning
+    section that lists every option (40%, 35%, 25%) must not rescue a wrong verdict."""
+    if item.type == "judgement":
+        return answer.split(REASONING_HEADING, 1)[0]
+    return answer
 
 
 def _summary(results: list[ItemResult]) -> dict[str, Any]:

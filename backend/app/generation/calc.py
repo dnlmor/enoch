@@ -15,10 +15,14 @@ from decimal import Decimal, DivisionByZero, InvalidOperation, getcontext
 getcontext().prec = 28
 
 CALC_TAG = re.compile(r"\{\{\s*calc\s*:\s*([^{}]*?)\s*\}\}", re.IGNORECASE)
+# A time written as minutes:seconds ("2:06.69", "14:26.79") or hours:minutes ("6:30").
+# It counts as one number, in seconds (or minutes): 2:06.69 -> 126.69.
+_TIME = r"(?<![\w.:])\d{1,2}:\d{2}(?:\.\d+)?(?![\d:])"
+TIME_TOKEN = re.compile(_TIME)
 # 44,579,000 / 69.8 / 7 — commas only as thousands separators.
 NUMBER_TOKEN = _NUMBER = re.compile(
-    r"(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)"  # 44,579,000
-    r"|(?<![\w.,])\d+(?:\.\d+)?(?!\d)"  # 69.8, 7
+    _TIME + r"|(?<![\w.:])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)"  # 44,579,000
+    r"|(?<![\w.,:])\d+(?:\.\d+)?(?![\d:])"  # 69.8, 7
 )
 _OPERATORS = {"×": "*", "·": "*", "÷": "/", "−": "-", "–": "-"}
 # Constants any calculation may use: small counts, and scale factors.
@@ -30,12 +34,12 @@ _ALWAYS_ALLOWED = {Decimal(n) for n in range(0, 13)} | {
 }
 # Arithmetic written out by the model: "41.2 + 12.7 = 54", "69.8 + (69.8 × 0.08) = 75.38".
 # The left side is the run of numbers, operators and brackets just before "=".
-_LEFT_SIDE = re.compile(r"[\d.,()%+\-×*/÷− \t]+$")  # one line only
+_LEFT_SIDE = re.compile(r"[\d.,:()%+\-×*/÷− \t]+$")  # one line only
 _OPERATOR = re.compile(r"\d\s*%?\s*\)?\s*[-+×*/÷−]\s*\(?\s*\d")
 # The right side: a number, or more arithmetic ("= 32 + 15 + 24.5 = 71.5").
 _RIGHT_SIDE = re.compile(
     r"[ \t]*(?:about[ \t]+|approximately[ \t]+|≈[ \t]*)?"
-    r"(\(?[ \t]*\d[\d.,()%+\-×*/÷− \t]*?)[ \t]*(?=[=\n]|[^\d.,()%+\-×*/÷− \t]|$)",
+    r"(\(?[ \t]*\d[\d.,:()%+\-×*/÷− \t]*?)[ \t]*(?=[=\n]|[^\d.,:()%+\-×*/÷− \t]|$)",
     re.IGNORECASE,
 )
 
@@ -52,9 +56,24 @@ class CalcResult:
     calculations: int  # how many {{calc}} blocks were computed
 
 
+def to_decimal(written: str) -> Decimal:
+    """The value of a number as written: "44,579,000" -> 44579000, "2:06.69" -> 126.69."""
+    if TIME_TOKEN.fullmatch(written):
+        minutes, seconds = written.split(":")
+        return Decimal(minutes) * 60 + Decimal(seconds)
+    return Decimal(written.replace(",", ""))
+
+
 def numbers_in(text: str) -> set[Decimal]:
-    """Every number written in `text`, e.g. "44,579,000" -> 44579000."""
-    return {Decimal(m.group(0).replace(",", "")) for m in _NUMBER.finditer(text)}
+    """Every number written in `text`, e.g. "44,579,000" -> 44579000. A time also gives
+    its parts, so "1:52.69" allows 112.69 as well as 1 and 52.69."""
+    found: set[Decimal] = set()
+    for match in _NUMBER.finditer(text):
+        written = match.group(0)
+        found.add(to_decimal(written))
+        if ":" in written:
+            found |= {Decimal(part) for part in written.split(":")}
+    return found
 
 
 def _is_grounded(value: Decimal, grounded: set[Decimal]) -> bool:
@@ -65,6 +84,7 @@ def _is_grounded(value: Decimal, grounded: set[Decimal]) -> bool:
 
 
 def _normalise(expression: str) -> str:
+    expression = TIME_TOKEN.sub(lambda m: str(to_decimal(m.group(0))), expression)
     for symbol, replacement in _OPERATORS.items():
         expression = expression.replace(symbol, replacement)
     expression = re.sub(r"(?<=\d),(?=\d{3}\b)", "", expression)
@@ -129,7 +149,7 @@ def render_calculations(text: str, grounded: set[Decimal]) -> CalcResult:
         nonlocal count
         expression = match.group(1)
         for literal in _NUMBER.finditer(expression):
-            value = Decimal(literal.group(0).replace(",", ""))
+            value = to_decimal(literal.group(0))
             if not _is_grounded(value, grounded):
                 raise CalculationError(
                     "ungrounded_number", f"{literal.group(0)} is not in the sources or question"
@@ -144,7 +164,7 @@ def render_calculations(text: str, grounded: set[Decimal]) -> CalcResult:
 def _rounding_allowance(written: str) -> Decimal:
     """Half a unit of the last digit the result is written to: "59.03" -> 0.005,
     "150,304,000" -> 500 (exact to the thousand), "150,000,000" -> 5,000,000."""
-    digits = written.replace(",", "")
+    digits = written.replace(",", "").split(":")[-1]
     if "." in digits:
         return Decimal(5) / (10 ** (len(digits.split(".")[1]) + 1))
     trailing_zeros = len(digits) - len(digits.rstrip("0"))
@@ -164,7 +184,8 @@ def _written_equations(text: str) -> list[tuple[str, Decimal, str]]:
             continue
         # Only the last clause: "(from 64.4 to 69.8), 69.8 - 64.4 = 5.4". Thousands
         # separators have no space after the comma, so they are not split.
-        left = re.split(r"[,;]\s+", left_match.group(0))[-1].strip().lstrip(",.)").strip()
+        left = re.split(r"[,;]\s+", left_match.group(0))[-1].strip()
+        left = re.sub(r"^[^\d(]+", "", left)  # a stray ")", "," or ":" before the numbers
         left = re.sub(r"^[-−–]\s+", "", left)  # a list bullet or dash, not a minus sign
         # Drop an unmatched "(" at the start, e.g. "(roughly 12.7 + 9.8".
         while left.count("(") > left.count(")") and left.startswith("("):
@@ -192,7 +213,7 @@ def _matches(value: Decimal, right: str) -> bool:
             return True  # not arithmetic we can read: no verdict
         return abs(value - other) <= max(abs(value), Decimal(1)) * Decimal("1e-9")
     try:
-        stated = Decimal(right.replace(",", ""))
+        stated = to_decimal(right)
     except InvalidOperation:
         return True
     return abs(value - stated) <= _rounding_allowance(right)
@@ -220,11 +241,15 @@ def unsupported_numbers(text: str, grounded: set[Decimal]) -> list[str]:
     for _equation, value, right in _written_equations(text):
         allowed.add(value)
         allowed |= numbers_in(right)
-    scaled = {a * f for a in allowed for f in _SCALES}
+    # Thousand/million/billion scaling is for large figures ("69,800,000" for 69.8 million);
+    # scaling a number down below 1 would let small values match by coincidence.
+    scaled = {
+        a * f for a in allowed for f in _SCALES if f in (1, 100, Decimal("0.01")) or a * f >= 1
+    }
     unsupported = []
     for match in _NUMBER.finditer(text):
         written = match.group(0)
-        value = Decimal(written.replace(",", ""))
+        value = to_decimal(written)
         if value in scaled:
             continue
         allowance = _rounding_allowance(written)

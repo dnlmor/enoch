@@ -153,3 +153,32 @@ def test_unreachable_ollama_becomes_llm_unavailable():
 
     with pytest.raises(LLMUnavailableError):
         client_with(handler).chat([], GenerationOptions())
+
+
+def test_judgement_hint_only_for_judgement_questions():
+    from app.generation.prompts import (
+        JUDGEMENT_HINT,
+        SYSTEM_PROMPT,
+        build_messages,
+        is_judgement_question,
+    )
+
+    assert JUDGEMENT_HINT not in SYSTEM_PROMPT
+    for q in [
+        "Who is the fastest swimmer at the Riverside Invitational?",
+        "Who was the MVP of the Riverside Invitational?",
+        "Which club was the most successful at the meet?",
+        "What is Northwind's most important market?",
+        "Which part of the MKT-512 assessment counts the most?",
+        "Who is the best coach?",
+    ]:
+        assert is_judgement_question(q), q
+        assert JUDGEMENT_HINT in build_messages(q, [])[1]["content"]
+    for q in [
+        "After instituting the outcomes of the first one, which function do most users start with?",
+        "What share of Northwind's 2025 revenue came from France?",
+        "How often did the two WikiEval annotators agree?",
+        "What is a test of interest?",
+    ]:
+        assert not is_judgement_question(q), q
+        assert JUDGEMENT_HINT not in build_messages(q, [])[1]["content"]

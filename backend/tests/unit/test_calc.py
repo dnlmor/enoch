@@ -107,3 +107,25 @@ def test_unsupported_numbers():
     assert unsupported_numbers("Next year: 69.8 × 1.08 = 75.38 million.", grounded) == []
     assert unsupported_numbers("Total 69,800,000 euros.", grounded) == []  # 69.8 million
     assert unsupported_numbers("Without France: 28.5 million.", grounded) == ["28.5"]
+
+
+def test_swim_times_count_as_one_number_in_seconds():
+    grounded = numbers_in("Paris 2:06.56, Singapore 2:06.69; record 14:30.67, new 14:26.79")
+    assert {Decimal("126.56"), Decimal("126.69"), Decimal("870.67")} <= grounded
+    assert format_number(evaluate("2:06.69 - 2:06.56")) == "0.13"
+    # The gap between two times, shown as a calculation, passes both checks.
+    gap = "Singapore was 2:06.69 − 2:06.56 = 0.13 seconds slower."
+    assert check_written_arithmetic(gap) is None
+    assert unsupported_numbers(gap, grounded) == []
+    assert check_written_arithmetic("14:30.67 - 14:26.79 = 3.88") is None
+    assert check_written_arithmetic("2:06.69 − 2:06.56 = 0.31") is not None
+    # A gap stated without its calculation is not grounded.
+    assert unsupported_numbers("It was 0.13 seconds slower.", grounded) == ["0.13"]
+
+
+def test_clock_times_and_ratios_do_not_break_the_checks():
+    grounded = numbers_in("Exam at 9:00; office hours 14:00-16:00; glucose:fructose 2:1")
+    assert (
+        unsupported_numbers("The exam starts at 9:00, office hours end at 16:00.", grounded) == []
+    )
+    assert unsupported_numbers("Use a 2:1 ratio.", grounded) == []

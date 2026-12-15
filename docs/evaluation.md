@@ -355,3 +355,61 @@ plain-lookup example without reasoning.
 
 Limitation: the 4B model still prefers doing arithmetic by hand to writing
 `{{calc: ...}}`; the checks above make that safe, not the model.
+
+## Milestone 7f: judgement questions
+
+Questions such as "who is the fastest swimmer?" or "which club was the most successful?"
+ask for a judgement the documents never state. Enoch should pick a measure the documents
+give facts for (a time, a medal count, revenue), name it, and answer by it; with no such
+facts (the "best coach" trap) it must still refuse.
+
+Benchmark: a fictional swim-meet results document (`riverside-invitational-2026-results.pdf`,
+4 pages; no "fastest swimmer" or "MVP" stated) and 10 `judgement` items, `jd-01`…`jd-10`
+(89 items in total). Times written as m:ss.xx now count as one value in the number and
+arithmetic checks (2:03.45 → 123.45 s), so time gaps can be calculated and verified.
+
+**What did not work:** a general prompt rule for judgement questions, plus an example,
+added to the system prompt for every question. On the 4B model, older items regressed
+(`nw/lec/fu/rs` 1 → 13 misses, `ni/rg/x` 3 → 5): unasked "not covered" notes came
+back, and the model copied the new rule's wording into one answer. Judgement items still
+refused. The system prompt was restored to the committed version.
+
+**What is kept:** a short judgement instruction placed next to the question, **only when
+the question contains a judgement word** (fastest, best, MVP, "most successful",
+"counts the most"…), matched by a pattern in `prompts.py` (`is_judgement_question`).
+Every other question gets exactly the prompt behind the reasoning-gate results.
+
+**Scoring change:** for judgement items, key facts must appear in the direct answer
+(before "Reasoning:"). Otherwise a reasoning list naming every option (40%, 35%, 25%)
+rescued a wrong verdict (`jd-08`).
+
+### Answers (2026-12-16, M1 Pro, two halves: `--only ni- rg- x-` and `--only nw- lec- fu- rs- jd-`)
+
+| | reasoning gate | 7f |
+|---|---|---|
+| Correct outcome, the 67 earlier items | 64/67 | 64/67 |
+| Correct outcome, reasoning items | 11/12 | 9/12 |
+| Correct outcome and facts, judgement items | – | 6/10 |
+| Evidence recall@5 | 100% | 100% |
+| Answers using a forbidden fact | 0% | 0% |
+
+Judgement items answered: fastest swimmer (Varga, 22.41, compared against every event),
+most successful club (by total medals), three time gaps (0.65, 0.22, 0.71 s), and the
+"best coach" trap refused.
+
+**Known limits of Version 1 (accepted by Daniel, 2026-12-16):**
+
+- `jd-02` MVP: refused. Judging it means adding up wins across two pages (Ruiz three
+  finals, Varga two); the 4B model does not attempt it.
+- `jd-09` most successful campaign: refused. The two candidates have measures that do
+  not compare directly (310,000 cups avoided vs 9 of 12 workshops sold out).
+- `jd-07` most important market: France is correct, but a "However…" note made it partial.
+- `jd-08` heaviest assessment: answered "final exam, 35%" (wrong: group project, 40%).
+- `rs-06`, `rs-07` (arguments, ideas): good answers marked partial by "no cost data"
+  notes. Their prompt is unchanged from the reasoning gate; rs-07 also failed in earlier
+  runs, so this is most likely run-to-run variation (not measured).
+- `rs-11`: withheld after a failed calculation check (the known miss from the reasoning gate).
+
+Planned in Milestone 8: route each question to its own prompt (lookup, judgement,
+brainstorm) and answer judgement questions in two steps (extract a checked table of
+candidates and facts, then judge from the table).

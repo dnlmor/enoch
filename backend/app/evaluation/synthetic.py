@@ -10,6 +10,12 @@ Northwind annual report (6 pages)
   - a list of campaigns that continues across a page break (pages 3-4);
   - facts that are NOT in the document (employee count) for abstention tests.
 
+Riverside Invitational swim meet results (4 pages)
+  - results tables with times written as minutes:seconds (time arithmetic);
+  - no "swimmer of the meet" or "fastest swimmer" is named: judgement questions must
+    pick a measure (gold medals, speed) from the facts;
+  - a club medal table and a list of meet records.
+
 MKT-512 lecture slides (8 pages)
   - slide-style pages: a title and short bullets, like slides exported to PDF;
   - similar vocabulary on several slides (segmentation vs targeting vs positioning);
@@ -25,6 +31,7 @@ from app.evaluation.simple_pdf import make_pdf, wrap_page
 
 NORTHWIND_FILE = "northwind-annual-report-2025.pdf"
 LECTURE_FILE = "mkt512-lecture4-consumer-behaviour.pdf"
+SWIM_MEET_FILE = "riverside-invitational-2026-results.pdf"
 
 NORTHWIND_PAGES: list[list[str]] = [
     [  # page 1
@@ -201,6 +208,80 @@ LECTURE_PAGES: list[list[str]] = [
 ]
 
 
+SWIM_MEET_PAGES: list[list[str]] = [
+    [  # page 1
+        "Riverside Invitational 2026 - Official Results",
+        "",
+        "Meet information",
+        "",
+        "The Riverside Invitational is a long-course meet swum in a 50-metre pool. The 2026 "
+        "edition took place on 14 and 15 March 2026 at the Riverside Aquatic Centre. Six clubs "
+        "took part: Riverside SC, Harbour Swim, Northgate Aquatics, Lakeside Swimming, Eastfield "
+        "Swim Club and Westbrook Aquatics.",
+        "",
+        "The programme had ten individual finals, five for men and five for women: the 50 m, "
+        "100 m and 200 m freestyle, the 100 m butterfly and the 200 m individual medley. Times "
+        "are written as minutes:seconds.hundredths, so 2:03.45 is two minutes and 3.45 seconds.",
+        "",
+        "Every final was swum on the second day. Heats were swum on the first day.",
+    ],
+    [  # page 2
+        "Men's finals",
+        "",
+        "50 m freestyle: 1. Mateo Varga (Riverside SC) 22.41; 2. Owen Pike (Harbour Swim) 22.68; "
+        "3. Liam Osei (Northgate Aquatics) 22.90.",
+        "",
+        "100 m freestyle: 1. Owen Pike (Harbour Swim) 49.80; 2. Mateo Varga (Riverside SC) 49.95; "
+        "3. Jonas Brekke (Northgate Aquatics) 50.62.",
+        "",
+        "200 m freestyle: 1. Jonas Brekke (Northgate Aquatics) 1:49.30; 2. Owen Pike (Harbour "
+        "Swim) 1:50.02; 3. Ravi Menon (Lakeside Swimming) 1:51.47.",
+        "",
+        "100 m butterfly: 1. Mateo Varga (Riverside SC) 53.10; 2. Liam Osei (Northgate "
+        "Aquatics) 53.55; 3. Ravi Menon (Lakeside Swimming) 54.20.",
+        "",
+        "200 m individual medley: 1. Ravi Menon (Lakeside Swimming) 2:03.45; 2. Jonas Brekke "
+        "(Northgate Aquatics) 2:04.10; 3. Liam Osei (Northgate Aquatics) 2:05.33.",
+    ],
+    [  # page 3
+        "Women's finals",
+        "",
+        "50 m freestyle: 1. Elena Ruiz (Harbour Swim) 25.30; 2. Hana Sato (Riverside SC) 25.52; "
+        "3. Chloe Dubois (Eastfield Swim Club) 25.75.",
+        "",
+        "100 m freestyle: 1. Elena Ruiz (Harbour Swim) 55.10; 2. Hana Sato (Riverside SC) 55.48; "
+        "3. Maya Lindgren (Lakeside Swimming) 56.02.",
+        "",
+        "200 m freestyle: 1. Maya Lindgren (Lakeside Swimming) 2:00.80; 2. Elena Ruiz (Harbour "
+        "Swim) 2:01.15; 3. Chloe Dubois (Eastfield Swim Club) 2:02.40.",
+        "",
+        "100 m butterfly: 1. Hana Sato (Riverside SC) 59.40; 2. Elena Ruiz (Harbour Swim) "
+        "59.90; 3. Maya Lindgren (Lakeside Swimming) 1:00.85.",
+        "",
+        "200 m individual medley: 1. Elena Ruiz (Harbour Swim) 2:15.60; 2. Chloe Dubois "
+        "(Eastfield Swim Club) 2:16.05; 3. Hana Sato (Riverside SC) 2:17.20.",
+    ],
+    [  # page 4
+        "Medals and meet records",
+        "",
+        "Medal table by club (gold, silver, bronze, total):",
+        "Harbour Swim: 4 gold, 4 silver, 0 bronze, 8 medals",
+        "Riverside SC: 3 gold, 3 silver, 1 bronze, 7 medals",
+        "Lakeside Swimming: 2 gold, 0 silver, 4 bronze, 6 medals",
+        "Northgate Aquatics: 1 gold, 2 silver, 3 bronze, 6 medals",
+        "Eastfield Swim Club: 0 gold, 1 silver, 2 bronze, 3 medals",
+        "Westbrook Aquatics: no medals",
+        "",
+        "Meet records set in 2026:",
+        "- Men's 50 m freestyle: Mateo Varga, 22.41 (previous record 22.58).",
+        "- Women's 50 m freestyle: Elena Ruiz, 25.30 (previous record 25.44).",
+        "- Women's 200 m individual medley: Elena Ruiz, 2:15.60 (previous record 2:16.31).",
+        "",
+        "The organisers thank the volunteers and officials of all six clubs.",
+    ],
+]
+
+
 def northwind_pdf() -> bytes:
     return make_pdf(
         [wrap_page(p) for p in NORTHWIND_PAGES],
@@ -215,7 +296,18 @@ def lecture_pdf() -> bytes:
     )
 
 
-SYNTHETIC_DOCUMENTS = {NORTHWIND_FILE: northwind_pdf, LECTURE_FILE: lecture_pdf}
+def swim_meet_pdf() -> bytes:
+    return make_pdf(
+        [wrap_page(p) for p in SWIM_MEET_PAGES],
+        title="Riverside Invitational 2026 - Official Results",
+    )
+
+
+SYNTHETIC_DOCUMENTS = {
+    NORTHWIND_FILE: northwind_pdf,
+    LECTURE_FILE: lecture_pdf,
+    SWIM_MEET_FILE: swim_meet_pdf,
+}
 
 
 def write_all(directory: Path) -> list[Path]:

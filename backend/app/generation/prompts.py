@@ -65,6 +65,31 @@ Together they would sell about {{{{calc: 120 + 85}}}} units per year [S1][S2].
 - Shop A sells 120 units [S1] and shop B sells 85 units [S2] per year.
 - This assumes the merged shop keeps all customers of both shops."""
 
+# Added next to the question, only for questions that ask for a judgement ("fastest",
+# "most successful", "MVP"). Kept out of the system prompt: as a general rule it made
+# the 4B model add notes and refuse more on ordinary questions (7f evaluation).
+JUDGEMENT_HINT = (
+    "This question asks for a judgement that the sources may not state in so many words. "
+    "Do not refuse it if the sources give facts to judge by: choose one measure they give "
+    "(for example a time, a number of wins or medals, an amount, a percentage), name the "
+    "measure in your answer, and answer by it. If the sources give no facts for any such "
+    f"measure, reply with exactly: {ABSTENTION_MESSAGE}"
+)
+
+_JUDGEMENT = re.compile(
+    r"\b(?:best|worst|fastest|slowest|strongest|weakest|greatest|biggest|largest|"
+    r"smallest|highest|lowest|mvp|most valuable player)\b"
+    r"|\b(?:most|least)\s+(?:important|successful|valuable|effective|popular|significant|"
+    r"influential|profitable|dominant|impressive|promising|risky)\b"
+    r"|\b(?:counts?|matters?|weighs?|contributes?)\s+(?:the\s+)?most\b",
+    re.IGNORECASE,
+)
+
+
+def is_judgement_question(question: str) -> bool:
+    return bool(_JUDGEMENT.search(question))
+
+
 # Text inside a document must not be able to forge our structure or citations.
 _FORGED_MARKER = re.compile(r"\[\s*S\s*(\d+)\s*\]", re.IGNORECASE)
 _FORGED_TAG = re.compile(r"</?\s*(source|sources)\b[^>]*>", re.IGNORECASE)
@@ -119,15 +144,16 @@ def build_messages(
 ) -> list[dict[str, str]]:
     """`history` is the rendered earlier conversation (context only, never a source)."""
     rendered = "\n\n".join(render_source(s) for s in sources)
+    hint = f"{JUDGEMENT_HINT}\n" if is_judgement_question(question) else ""
     if question_first:
         # The question comes first so the sources are read with it in mind, and
         # again last, next to where the answer starts.
         user = (
             f"Question: {question}\n\n<sources>\n{rendered}\n</sources>\n\n"
-            f"Answer the question using the sources above.\nQuestion: {question}"
+            f"{hint}Answer the question using the sources above.\nQuestion: {question}"
         )
     else:
-        user = f"<sources>\n{rendered}\n</sources>\n\nQuestion: {question}"
+        user = f"<sources>\n{rendered}\n</sources>\n\n{hint}Question: {question}"
     if history:
         user = (
             "Earlier in this conversation (context only: answer only from the sources):\n"

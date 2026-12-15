@@ -27,6 +27,7 @@ ITEM_TYPES = {
     "partial",  # part answerable, part not
     "follow_up",  # a vague question that only makes sense after earlier turns
     "reasoning",  # needs a calculation, comparison, hypothetical or argument from facts
+    "judgement",  # "best", "fastest", "most important": pick a measure from the facts
 }
 
 
