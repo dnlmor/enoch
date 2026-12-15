@@ -8,4 +8,14 @@
 -- but nobody outside the database needs EXECUTE on it. The owner keeps it. The
 -- `ensure_rls` event trigger is expected to keep working (trigger firing is not an
 -- EXECUTE call); docs/security.md describes how to confirm it after pushing.
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+--
+-- The function (and the anon/authenticated roles) exist only on Supabase. Plain
+-- Postgres, used by CI and the evaluation database, has neither, so the revoke runs
+-- only where the function exists.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end
+$$;
