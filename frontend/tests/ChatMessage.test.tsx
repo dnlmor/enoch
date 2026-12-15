@@ -127,6 +127,19 @@ describe('ChatMessage', () => {
     expect(screen.getByText(/Searching your documents/)).toHaveTextContent('(done)')
   })
 
+  it('shows the request reference with an error, and a clear title when rate limited', () => {
+    const error = new ApiError(429, {
+      code: 'rate_limited',
+      message: 'Too many requests in a short time. Wait a moment and try again.',
+      request_id: 'a1b2c3d4e5f60718',
+    })
+    render(<ChatMessage turn={{ ...base, error }} onRetry={vi.fn()} />)
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Too many questions in a short time')
+    expect(alert).toHaveTextContent('Reference: a1b2c3d4e5f60718')
+  })
+
   it('offers a retry when the language model is down', () => {
     const onRetry = vi.fn()
     const error = new ApiError(503, { code: 'llm_unavailable', message: 'Is Ollama running?' })

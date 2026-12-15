@@ -1,5 +1,6 @@
 import logging
 import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -8,10 +9,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
-from app.api.routes import chat, conversations, documents, health, search
+from app.api.dependencies import build_limiters
+from app.api.routes import chat, conversations, documents, health, metrics, search
 from app.core.config import get_settings
-from app.core.errors import register_error_handlers
+from app.core.errors import error_body, register_error_handlers
 from app.core.logging import configure_logging
+from app.core.metrics import metrics as app_metrics
+from app.core.request_context import new_request_id, set_request_id
 from app.db.documents import PostgresDocumentRepository
 from app.db.pool import create_pool
 from app.generation.llm_client import OllamaClient
@@ -68,14 +72,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_format)
 
     app = FastAPI(title="Enoch API", version=__version__, lifespan=lifespan)
+    app.state.limiters = build_limiters(settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
 
     upload_path = f"{settings.api_prefix}/documents"
@@ -91,14 +97,50 @@ def create_app() -> FastAPI:
                 return JSONResponse(
                     status_code=413,
                     content={
-                        "error": {
-                            "code": "file_too_large",
-                            "message": "The file is larger than the upload limit.",
-                            "details": {"max_mb": settings.max_upload_mb},
-                        }
+                        "error": error_body(
+                            "file_too_large",
+                            "The file is larger than the upload limit.",
+                            {"max_mb": settings.max_upload_mb},
+                        )
                     },
                 )
         return await call_next(request)
+
+    # Added last, so it runs first: every request (even a refused upload) gets an ID,
+    # an access log line and a timing.
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
+        request_id = new_request_id()
+        set_request_id(request_id)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            app_metrics.count("http.5xx")
+            raise  # the 500 handler logs it and answers with the request ID
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        # The route template ("/documents/{document_id}"), not the raw path.
+        route = request.scope.get("route")
+        path = getattr(route, "path", "unmatched")
+        app_metrics.observe(f"http {request.method} {path}", elapsed_ms)
+        app_metrics.count(f"http.{response.status_code // 100}xx")
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "%s %s %d %.0f ms",
+            request.method,
+            path,
+            response.status_code,
+            elapsed_ms,
+            extra={
+                "fields": {
+                    "method": request.method,
+                    "route": path,
+                    "status": response.status_code,
+                    "duration_ms": round(elapsed_ms, 1),
+                }
+            },
+        )
+        return response
 
     register_error_handlers(app)
     app.include_router(health.router, prefix=settings.api_prefix)
@@ -107,6 +149,7 @@ def create_app() -> FastAPI:
     app.include_router(conversations.router, prefix=settings.api_prefix)
     if settings.enable_debug_endpoints:
         app.include_router(search.router, prefix=settings.api_prefix)
+        app.include_router(metrics.router, prefix=settings.api_prefix)
     return app
 
 

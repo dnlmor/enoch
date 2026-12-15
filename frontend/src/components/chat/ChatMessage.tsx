@@ -24,6 +24,7 @@ const ERROR_TITLES: Record<string, string> = {
   document_not_ready: 'A selected document is not ready',
   not_found: 'A selected document no longer exists',
   no_documents_selected: 'No documents selected',
+  rate_limited: 'Too many questions in a short time',
 }
 
 export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void }) {
@@ -57,6 +58,7 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
             }
             message={turn.error.message}
             onRetry={onRetry}
+            reference={turn.error instanceof ApiError ? turn.error.requestId : undefined}
           />
         ) : !turn.response ? (
           <div className="flex gap-2.5">

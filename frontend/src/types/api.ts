@@ -102,4 +102,6 @@ export interface ApiErrorBody {
   code: string
   message: string
   details?: Record<string, unknown>
+  /** The ID of the request in the server logs, for reporting a problem. */
+  request_id?: string | null
 }

@@ -1,15 +1,19 @@
 """Application errors with stable codes and user-safe messages.
 
 Every API error response has the same shape:
-    {"error": {"code": "<stable_code>", "message": "<safe for users>"}}
+    {"error": {"code": "<stable_code>", "message": "<safe for users>",
+               "request_id": "<id in the server logs>"}}
 Internal details (stack traces, SQL, paths) are logged, never returned.
 """
 
 import logging
+import math
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+from app.core.request_context import get_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +22,7 @@ class AppError(Exception):
     status_code = 400
     code = "bad_request"
     message = "The request could not be processed."
+    headers: dict[str, str] | None = None
 
     def __init__(self, message: str | None = None, **details: object) -> None:
         super().__init__(message or self.message)
@@ -107,6 +112,26 @@ class LLMUnavailableAPIError(AppError):
     message = "The language model is not available. Is Ollama running?"
 
 
+class RateLimitedError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    message = "Too many requests in a short time. Wait a moment and try again."
+
+    def __init__(self, retry_after_seconds: float) -> None:
+        seconds = max(1, math.ceil(retry_after_seconds))
+        super().__init__(retry_after_seconds=seconds)
+        self.headers = {"Retry-After": str(seconds)}
+
+
+def error_body(code: str, message: str, details: dict | None = None) -> dict[str, object]:
+    """The `error` object of every error response, with the request ID for support."""
+    body: dict[str, object] = {"code": code, "message": message}
+    if details:
+        body["details"] = details
+    body["request_id"] = get_request_id()
+    return body
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -118,17 +143,27 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=422,
             content={
-                "error": {
-                    "code": "validation_error",
-                    "message": "Some fields in the request are invalid.",
-                    "details": {"fields": fields},
-                }
+                "error": error_body(
+                    "validation_error",
+                    "Some fields in the request are invalid.",
+                    {"fields": fields},
+                )
             },
         )
 
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-        body: dict[str, object] = {"code": exc.code, "message": exc.message}
-        if exc.details:
-            body["details"] = exc.details
-        return JSONResponse(status_code=exc.status_code, content={"error": body})
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": error_body(exc.code, exc.message, exc.details or None)},
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
+        # The stack trace goes to the log (with the request ID); the user gets the ID only.
+        logger.error("Unhandled error", exc_info=exc)
+        return JSONResponse(
+            status_code=500,
+            content={"error": error_body("internal_error", "Something went wrong.")},
+        )

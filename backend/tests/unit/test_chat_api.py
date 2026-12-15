@@ -211,13 +211,16 @@ def test_stage_endpoint_reports_errors_as_events(ctx):
         "POST", "/api/v1/chat/stages", json={"question": "Sunlight?", "document_ids": [doc]}
     ) as response:
         events = read_events(response)
+        request_id = response.headers["X-Request-ID"]
 
+    # The error carries the request's ID, though it was produced on the worker thread.
     assert events[-1] == {
         "type": "error",
         "status": 503,
         "error": {
             "code": "llm_unavailable",
             "message": "The language model (Ollama) is not reachable.",
+            "request_id": request_id,
         },
     }
 

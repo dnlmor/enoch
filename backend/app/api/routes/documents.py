@@ -10,9 +10,11 @@ from app.api.dependencies import (
     AppSettings,
     Conversations,
     EmbedderDep,
+    ModelCallLimit,
     OwnerId,
     Repository,
     Storage,
+    UploadLimit,
 )
 from app.core.errors import FileTooLargeError, LLMUnavailableAPIError, NotFoundError
 from app.db.conversations import SummaryRecord
@@ -25,7 +27,12 @@ from app.services.summary_service import summarize_document
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
-@router.post("", status_code=status.HTTP_202_ACCEPTED, response_model=DocumentOut)
+@router.post(
+    "",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=DocumentOut,
+    dependencies=[UploadLimit],
+)
 async def upload(
     file: UploadFile,
     background: BackgroundTasks,
@@ -125,7 +132,7 @@ def get_summary(
     return _summary_out(record)
 
 
-@router.post("/{document_id}/summary", response_model=SummaryOut)
+@router.post("/{document_id}/summary", response_model=SummaryOut, dependencies=[ModelCallLimit])
 def create_summary(
     document_id: UUID,
     owner_id: OwnerId,

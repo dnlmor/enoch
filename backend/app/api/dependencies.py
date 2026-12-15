@@ -6,6 +6,9 @@ from uuid import UUID
 from fastapi import Depends, Request
 
 from app.core.config import Settings, get_settings
+from app.core.errors import RateLimitedError
+from app.core.metrics import metrics
+from app.core.rate_limit import SlidingWindowLimiter
 from app.db.conversations import ConversationRepository, PostgresConversationRepository
 from app.db.documents import DocumentRepository, PostgresDocumentRepository
 from app.generation.llm_client import ChatModel
@@ -45,3 +48,27 @@ Conversations = Annotated[ConversationRepository, Depends(get_conversation_repos
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 LLM = Annotated[ChatModel, Depends(get_llm)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+
+
+def build_limiters(settings: Settings) -> dict[str, SlidingWindowLimiter]:
+    return {
+        "model_calls": SlidingWindowLimiter(settings.rate_limit_model_calls_per_minute, 60),
+        "uploads": SlidingWindowLimiter(settings.rate_limit_uploads_per_hour, 3600),
+    }
+
+
+def _rate_limit(kind: str):
+    def check(request: Request, owner_id: OwnerId, settings: AppSettings) -> None:
+        if not settings.rate_limit_enabled:
+            return
+        retry_after = request.app.state.limiters[kind].hit(str(owner_id))
+        if retry_after is not None:
+            metrics.count(f"rate_limited.{kind}")
+            raise RateLimitedError(retry_after)
+
+    return Depends(check)
+
+
+# Add to a route's `dependencies=[...]`: counts the request against the user's limit.
+ModelCallLimit = _rate_limit("model_calls")
+UploadLimit = _rate_limit("uploads")

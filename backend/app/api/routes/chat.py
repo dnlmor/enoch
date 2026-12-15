@@ -1,3 +1,4 @@
+import contextvars
 import json
 import logging
 import queue
@@ -12,10 +13,12 @@ from app.api.dependencies import (
     AppSettings,
     Conversations,
     EmbedderDep,
+    ModelCallLimit,
     OwnerId,
     Repository,
 )
-from app.core.errors import AppError, LLMUnavailableAPIError
+from app.core.errors import AppError, LLMUnavailableAPIError, error_body
+from app.core.metrics import metrics
 from app.generation.llm_client import LLMUnavailableError
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_service import answer_question
@@ -44,14 +47,45 @@ def _run(body, owner_id, repository, conversations, embedder, llm, settings, on_
             followup=settings.followup_mode,
         )
     except LLMUnavailableError as exc:
+        metrics.count("chat.llm_unavailable")
         raise LLMUnavailableAPIError(str(exc)) from exc
+    _record(result)
     conversation, message_id = save_turn(
         conversations, owner_id, body.conversation_id, body.question, body.document_ids, result
     )
     return ChatResponse.from_result(result, conversation.id, message_id)
 
 
-@router.post("/chat", response_model=ChatResponse)
+def _record(result) -> None:
+    for stage, ms in result.timings_ms.items():
+        metrics.observe(f"chat.{stage}", ms)
+    outcome = "abstained" if result.abstained else "partial" if result.partial else "answered"
+    metrics.count(f"chat.outcome.{outcome}")
+    if result.abstained and result.abstention_reason:
+        metrics.count(f"chat.withheld.{result.abstention_reason}")
+    if result.repaired:
+        metrics.count("chat.retried")
+    if result.dropped_sentences:
+        metrics.count("chat.sentences_removed", result.dropped_sentences)
+    logger.info(
+        "Answer: %s (%s), %.0f ms",
+        outcome,
+        result.abstention_reason or "ok",
+        result.timings_ms.get("total", 0),
+        extra={
+            "fields": {
+                "outcome": outcome,
+                "reason": result.abstention_reason,
+                "sources": result.sources_in_prompt,
+                "cited": len(result.citations),
+                "retried": result.repaired,
+                "timings_ms": {k: round(v) for k, v in result.timings_ms.items()},
+            }
+        },
+    )
+
+
+@router.post("/chat", response_model=ChatResponse, dependencies=[ModelCallLimit])
 def chat(
     body: ChatRequest,
     owner_id: OwnerId,
@@ -68,7 +102,7 @@ def chat(
     return _run(body, owner_id, repository, conversations, embedder, llm, settings)
 
 
-@router.post("/chat/stages")
+@router.post("/chat/stages", dependencies=[ModelCallLimit])
 def chat_with_stages(
     body: ChatRequest,
     owner_id: OwnerId,
@@ -103,9 +137,7 @@ def chat_with_stages(
             )
             events.put({"type": "result", "data": response.model_dump(mode="json")})
         except AppError as exc:
-            error = {"code": exc.code, "message": exc.message}
-            if exc.details:
-                error["details"] = exc.details
+            error = error_body(exc.code, exc.message, exc.details or None)
             events.put({"type": "error", "status": exc.status_code, "error": error})
         except Exception:
             logger.exception("Unexpected error while answering")
@@ -113,13 +145,15 @@ def chat_with_stages(
                 {
                     "type": "error",
                     "status": 500,
-                    "error": {"code": "internal_error", "message": "Something went wrong."},
+                    "error": error_body("internal_error", "Something went wrong."),
                 }
             )
         finally:
             events.put(None)
 
-    threading.Thread(target=work, daemon=True).start()
+    # A copy of the request's context, so the work's log lines carry its request ID.
+    context = contextvars.copy_context()
+    threading.Thread(target=context.run, args=(work,), daemon=True).start()
 
     def stream() -> Iterator[str]:
         while (event := events.get()) is not None:

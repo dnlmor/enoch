@@ -17,13 +17,16 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly details?: Record<string, unknown>
+  /** The request's ID in the server logs, when the server sent one. */
+  readonly requestId?: string
 
-  constructor(status: number, body: ApiErrorBody) {
+  constructor(status: number, body: ApiErrorBody, requestId?: string | null) {
     super(body.message)
     this.name = 'ApiError'
     this.status = status
     this.code = body.code
     this.details = body.details
+    this.requestId = body.request_id ?? requestId ?? undefined
   }
 }
 
@@ -45,6 +48,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw new ApiError(
       response.status,
       body?.error ?? { code: 'http_error', message: `Request failed (HTTP ${response.status}).` },
+      response.headers.get('X-Request-ID'),
     )
   }
   return response
@@ -109,7 +113,7 @@ export async function askQuestion(
       const event = JSON.parse(line) as StageEvent
       if (event.type === 'stage') onStage(event.stage)
       else if (event.type === 'result') return event.data
-      else throw new ApiError(event.status, event.error)
+      else throw new ApiError(event.status, event.error, response.headers.get('X-Request-ID'))
     }
     if (done) break
   }

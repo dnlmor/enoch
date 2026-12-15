@@ -88,6 +88,14 @@ class Settings(BaseSettings):
 
     health_check_timeout_seconds: float = 3.0
     log_level: str = "INFO"
+    # "json" for one JSON object per line (log collectors), "text" for reading.
+    log_format: Literal["text", "json"] = "text"
+
+    # Rate limits per user (in memory, per process). Model calls are questions and
+    # summaries; each takes several seconds of the model's time.
+    rate_limit_enabled: bool = True
+    rate_limit_model_calls_per_minute: int = Field(default=20, ge=1, le=1000)
+    rate_limit_uploads_per_hour: int = Field(default=30, ge=1, le=10000)
 
     @property
     def chunking(self) -> ChunkingConfig:
@@ -100,6 +108,22 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _check_chunking(self) -> Settings:
         self.chunking  # raises ValueError on an inconsistent combination  # noqa: B018
+        return self
+
+    @model_validator(mode="after")
+    def _check_production(self) -> Settings:
+        """A production deployment must not run with development aids switched on."""
+        if self.app_env != "production":
+            return self
+        problems = []
+        if self.log_withheld_model_output:
+            problems.append("LOG_WITHHELD_MODEL_OUTPUT must be false (it logs document text)")
+        if self.enable_debug_endpoints:
+            problems.append("ENABLE_DEBUG_ENDPOINTS must be false (/search, /metrics)")
+        if not self.rate_limit_enabled:
+            problems.append("RATE_LIMIT_ENABLED must be true")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
         return self
 
     @property
