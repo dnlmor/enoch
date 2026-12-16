@@ -1983,6 +1983,7 @@
         "northwind"
       ],
       "type": "reasoning",
+      "mode": "brainstorm",
       "expect": "answer",
       "evidence": [
         {
@@ -2021,6 +2022,7 @@
         "northwind"
       ],
       "type": "reasoning",
+      "mode": "brainstorm",
       "expect": "answer",
       "evidence": [
         {

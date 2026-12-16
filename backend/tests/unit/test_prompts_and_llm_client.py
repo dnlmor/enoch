@@ -182,3 +182,10 @@ def test_judgement_hint_only_for_judgement_questions():
     ]:
         assert not is_judgement_question(q), q
         assert JUDGEMENT_HINT not in build_messages(q, [])[1]["content"]
+
+
+def test_repair_request_has_no_placeholder_to_copy():
+    from app.generation.prompts import repair_request
+
+    note = repair_request("the number 28.5 is not in the sources")
+    assert "..." not in note and "{{" not in note

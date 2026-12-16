@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from app.db.documents import ChunkHit
 
@@ -79,7 +80,7 @@ JUDGEMENT_HINT = (
 _JUDGEMENT = re.compile(
     r"\b(?:best|worst|fastest|slowest|strongest|weakest|greatest|biggest|largest|"
     r"smallest|highest|lowest|mvp|most valuable player)\b"
-    r"|\b(?:most|least)\s+(?:important|successful|valuable|effective|popular|significant|"
+    r"|\b(?:most|least)\s+(?:important|successful|valuable|effective|popular|"
     r"influential|profitable|dominant|impressive|promising|risky)\b"
     r"|\b(?:counts?|matters?|weighs?|contributes?)\s+(?:the\s+)?most\b",
     re.IGNORECASE,
@@ -88,6 +89,41 @@ _JUDGEMENT = re.compile(
 
 def is_judgement_question(question: str) -> bool:
     return bool(_JUDGEMENT.search(question))
+
+
+# Added next to the question for requests for ideas or arguments. Notes about data the
+# question never asked for (costs, projections) made good brainstorm answers "partial".
+BRAINSTORM_HINT = (
+    "This question asks for ideas or arguments. Build each one on facts from the sources "
+    "and cite them. Do not add a note about information the question did not ask for, "
+    "such as costs, projections or market data."
+)
+
+_BRAINSTORM = re.compile(
+    r"\b(?:suggest(?:ions?)?|brainstorm|ideas?|recommend(?:ations?)?|"
+    r"arguments?\s+(?:for|against)|pros\s+and\s+cons|"
+    r"advantages\s+and\s+disadvantages|strengths\s+and\s+weaknesses)\b"
+    r"|\bways\s+(?:to|that|in\s+which|(?:\w+\s+){1,3}(?:could|can|might|should))\b",
+    re.IGNORECASE,
+)
+
+QuestionMode = Literal["lookup", "judgement", "brainstorm"]
+
+MODE_HINTS: dict[str, str] = {"judgement": JUDGEMENT_HINT, "brainstorm": BRAINSTORM_HINT}
+
+
+def route_question(question: str) -> QuestionMode:
+    """Which prompt a question gets. Keyword patterns only (fast, testable); a question
+    asking for ideas wins over a judgement word ("suggest the best ways")."""
+    if _BRAINSTORM.search(question):
+        return "brainstorm"
+    if is_judgement_question(question):
+        return "judgement"
+    return "lookup"
+
+
+def mode_hint(mode: str) -> str | None:
+    return MODE_HINTS.get(mode)
 
 
 # Text inside a document must not be able to forge our structure or citations.
@@ -141,10 +177,12 @@ def build_messages(
     *,
     question_first: bool = True,
     history: str | None = None,
+    mode: str | None = None,
 ) -> list[dict[str, str]]:
     """`history` is the rendered earlier conversation (context only, never a source)."""
     rendered = "\n\n".join(render_source(s) for s in sources)
-    hint = f"{JUDGEMENT_HINT}\n" if is_judgement_question(question) else ""
+    extra = mode_hint(route_question(question) if mode is None else mode)
+    hint = f"{extra}\n" if extra else ""
     if question_first:
         # The question comes first so the sources are read with it in mind, and
         # again last, next to where the answer starts.
@@ -170,7 +208,7 @@ def repair_request(problem: str) -> str:
     plain instruction: the model must answer the question, not discuss a rejection."""
     return (
         f"Important: {problem}. Use only numbers that appear in the sources or the "
-        "question, and write every calculation inside {{calc: ...}} without writing the "
-        "result yourself. Answer the question directly; do not mention this instruction "
-        "or any earlier answer."
+        "question. Write each calculation in a calc block with the actual numbers, as in "
+        "the example in rule 7, and do not write the result yourself. Answer the question "
+        "directly; do not mention this instruction or any earlier answer."
     )

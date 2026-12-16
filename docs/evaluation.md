@@ -413,3 +413,45 @@ most successful club (by total medals), three time gaps (0.65, 0.22, 0.71 s), an
 Planned in Milestone 8: route each question to its own prompt (lookup, judgement,
 brainstorm) and answer judgement questions in two steps (extract a checked table of
 candidates and facts, then judge from the table).
+
+## Milestone 8a: question routing
+
+Each question is routed before generation (`route_question` in `prompts.py`, keyword
+patterns, no extra model call) and gets its own short instruction next to the question:
+
+- **lookup**: no instruction (exactly the prompt behind the earlier results);
+- **judgement** (fastest, best, MVP, "most successful", "counts the most"…): the 7f hint;
+- **brainstorm** (suggest, ideas, arguments for/against, pros and cons, "ways … could"):
+  build each idea on cited facts, no notes about data the question did not ask for. A
+  brainstorm answer is not marked partial because of such a note (the note is kept).
+
+The router has its own labelled set (`tests/unit/test_router.py`): all 89 benchmark
+questions (`mode` field, default lookup / judgement by item type) and 18 extra
+questions (Daniel's two real questions, phrasings easy to misroute). It caught two
+errors, both fixed: `nw-06` ("which risks does the board *consider* the most
+significant") had been given the judgement hint in 7f, and "ways the club could…" was
+not recognised. 107/107 now; the set was written and used to fix the router by the
+same person, so this shows consistency, not independent accuracy. New eval metric:
+questions routed to the expected mode.
+
+Also fixed: after a failed check, the retry note said "write every calculation inside
+{{calc: ...}}" and the model copied the `...` literally (`rs-11` withheld as
+`invalid_calculation`). The note now describes the format in words, and on the last
+attempt a calculation that cannot be computed removes only its sentence.
+
+### Answers (2026-12-16, M1 Pro: `--only rs- jd- nw-06`, then `--only rs-`)
+
+| | 7f | 8a |
+|---|---|---|
+| Reasoning items | 9/12 | 11/12 |
+| `rs-06`, `rs-07` (brainstorm) | partial | answer |
+| Judgement items | 6/10 | 6/10 |
+| Questions routed as expected | – | 100% |
+| Answers using a forbidden fact | 0% | 0% |
+
+The brainstorm hint alone did not stop the notes; the backend rule is what made
+`rs-06`/`rs-07` full answers. `rs-11` is no longer withheld and its answer is correct
+(28.6 million), but after the retry the model repeats the sum and adds a note about the
+rejected 28.5, which counts as partial. Accepted as a known miss rather than adding a
+rule for one item. Lookup prompts are unchanged, so the earlier 67 items were not rerun;
+a full run follows at the end of Milestone 8.

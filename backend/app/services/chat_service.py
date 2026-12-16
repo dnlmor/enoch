@@ -18,11 +18,11 @@ from app.generation.followup import (
 from app.generation.llm_client import ChatModel, GenerationOptions
 from app.generation.prompts import (
     ABSTENTION_MESSAGE,
-    JUDGEMENT_HINT,
     Source,
     build_messages,
-    is_judgement_question,
+    mode_hint,
     repair_request,
+    route_question,
     select_sources,
 )
 from app.ingestion.embedder import Embedder
@@ -60,6 +60,7 @@ class ChatResult:
     standalone_question: str | None = None
     repaired: bool = False  # the model was asked once to fix its arithmetic
     abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
+    mode: str = "lookup"  # how the question was routed: lookup, judgement or brainstorm
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
 
 
@@ -119,8 +120,12 @@ def answer_question(
     extra = copies * embedder.count_tokens(prompt_question)
     if history_text:
         extra += embedder.count_tokens(history_text)
-    if is_judgement_question(prompt_question):
-        extra += embedder.count_tokens(JUDGEMENT_HINT)
+    # Each kind of question gets its own short instruction next to the question; plain
+    # lookups get none, so their prompt is the one behind the earlier benchmark results.
+    mode = route_question(prompt_question)
+    hint = mode_hint(mode)
+    if hint:
+        extra += embedder.count_tokens(hint)
     budget = context_budget(options, extra)
     sources = select_sources(hits, embedder.count_tokens, budget)
 
@@ -140,6 +145,7 @@ def answer_question(
     ):
         done = time.perf_counter()
         return ChatResult(
+            mode=mode,
             repaired=repaired,
             abstention_detail=detail,
             dropped_sentences=dropped_sentences,
@@ -171,7 +177,11 @@ def answer_question(
 
     notify("generating")
     messages = build_messages(
-        prompt_question, sources, question_first=options.question_first, history=history_text
+        prompt_question,
+        sources,
+        question_first=options.question_first,
+        history=history_text,
+        mode=mode,
     )
     response = llm.chat(messages, options)
     notify("validating")
@@ -219,6 +229,13 @@ def answer_question(
     if validated.dropped_reasoning:
         logger.info("Uncited reasoning section removed from the answer")
 
+    partial = validated.partial
+    if mode == "brainstorm" and partial and not validated.abstained:
+        # Ideas built on cited facts answer the question even when the model notes data
+        # it would like to have (costs, projections); the note is kept, not shown as a gap.
+        logger.info("Brainstorm answer: 'not covered' note kept but not marked partial")
+        partial = False
+
     return result(
         validated.text,
         validated.abstained,
@@ -226,7 +243,7 @@ def answer_question(
         validated.cited,
         response.prompt_tokens,
         response.completion_tokens,
-        partial=validated.partial,
+        partial=partial,
         not_covered=validated.not_covered,
         repaired=repaired,
         detail=validated.detail,

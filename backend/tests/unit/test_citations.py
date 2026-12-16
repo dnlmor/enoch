@@ -326,3 +326,22 @@ def test_a_not_covered_heading_with_a_list_below_takes_the_list():
     result = validate_answer(raw, numbered_sources())
     assert result.partial and result.not_covered == "the exchange rate; the 2026 forecast"
     assert result.text == "Revenue was 69.8 million euros [S2]."
+
+
+def test_last_attempt_drops_a_sentence_with_a_copied_calc_placeholder():
+    # rs-11 (8a): after the retry note, the model copied "{{calc: ...}}" literally.
+    raw = (
+        "Without France it would have been {{calc: ...}} million euros [S1].\n\n"
+        "Reasoning:\n- 69.8 - 41.2 = 28.6 million euros [S1][S2]."
+    )
+    first = validate_answer(raw, numbered_sources())
+    assert (first.abstained, first.reason) == (True, "invalid_calculation")
+    result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
+    assert not result.abstained and result.dropped_sentences == 1
+    assert "calc" not in result.text and "69.8 - 41.2 = 28.6" in result.text
+
+
+def test_last_attempt_still_withholds_when_only_a_bad_calculation_is_cited():
+    raw = "It would have been {{calc: ...}} million euros [S1]."
+    result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
+    assert (result.abstained, result.reason) == (True, "invalid_calculation")

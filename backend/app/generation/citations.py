@@ -65,10 +65,22 @@ def validate_answer(
     try:
         computed = render_calculations(text, grounded)
     except CalculationError as exc:
-        return _abstain(exc.reason, str(exc))
+        if not drop_unsupported:
+            return _abstain(exc.reason, str(exc))
+        # Last attempt: remove only the sentences whose calculation can't be computed
+        # (e.g. a copied placeholder "{{calc: ...}}"), as for wrong arithmetic below.
+        text, removed = _drop_sentences(
+            text, lambda sentence: not _calculation_ok(sentence, grounded)
+        )
+        if not removed or not _cited_ids(text):
+            return _abstain(exc.reason, str(exc))
+        computed = render_calculations(text, grounded)
+        pre_dropped = removed
+    else:
+        pre_dropped = 0
     text = computed.text
     wrong = check_written_arithmetic(text)
-    dropped_count = 0
+    dropped_count = pre_dropped
     if wrong is not None and drop_unsupported:
         text, dropped_count = _drop_sentences(
             text, lambda sentence: check_written_arithmetic(sentence) is not None
@@ -274,6 +286,14 @@ def _drop_sentences(text: str, is_bad) -> tuple[str, int]:
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
+
+
+def _calculation_ok(sentence: str, grounded) -> bool:
+    try:
+        render_calculations(sentence, grounded)
+    except CalculationError:
+        return False
+    return True
 
 
 def _is_empty_note(note: str) -> bool:

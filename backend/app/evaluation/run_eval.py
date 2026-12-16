@@ -123,6 +123,8 @@ class ItemResult:
     repaired: bool = False  # the model got a second try after a failed arithmetic check
     abstention_detail: str | None = None  # what failed a check, e.g. which number
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
+    mode: str | None = None  # how the router classified the question
+    expected_mode: str | None = None
 
 
 def main() -> None:
@@ -424,6 +426,8 @@ def _run_item(
             strict,
         )
     result.not_covered = chat.not_covered
+    result.mode = chat.mode
+    result.expected_mode = item.expected_mode
     result.repaired = chat.repaired
     result.abstention_detail = chat.abstention_detail
     result.dropped_sentences = chat.dropped_sentences
@@ -494,6 +498,10 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                     [r for r in generated if not r.error], lambda r: bool(r.forbidden_found)
                 ),
                 "retry_rate": _rate([r for r in generated if not r.error], lambda r: r.repaired),
+                "routing_accuracy": _rate(
+                    [r for r in generated if r.mode is not None],
+                    lambda r: r.mode == r.expected_mode,
+                ),
                 "errors": sum(1 for r in results if r.error),
             }
         )
@@ -576,6 +584,7 @@ PCT_KEYS = [
     ("partial_detected", "Partial questions flagged partial"),
     ("forbidden_fact_rate", "Answers using a forbidden fact"),
     ("retry_rate", "Answers retried after a failed arithmetic check"),
+    ("routing_accuracy", "Questions routed to the expected mode"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
@@ -641,6 +650,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         or (r.fact_recall is not None and r.fact_recall < 1)
         or r.forbidden_found
         or r.dropped_sentences
+        or (r.mode is not None and r.mode != r.expected_mode)
         or r.error
     ]
     if misses:
@@ -660,6 +670,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 problems.append(f"forbidden {r.forbidden_found}")
             if r.dropped_sentences:
                 problems.append(f"{r.dropped_sentences} sentence(s) removed")
+            if r.mode is not None and r.mode != r.expected_mode:
+                problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:
                 problems.append(r.error)
             lines.append(f"- **{r.id}** ({r.type}): {'; '.join(problems)}")

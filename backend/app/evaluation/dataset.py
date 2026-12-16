@@ -60,10 +60,17 @@ class Item:
     # Other outcomes that also count as correct, e.g. a reasoned partial answer where a
     # refusal is expected (net profit can't be given, operating profit can be estimated).
     also_accept: tuple[Expect, ...] = ()
+    # How the router should classify the question (lookup, judgement, brainstorm); when
+    # absent, judgement items expect "judgement" and every other item "lookup".
+    mode: str | None = None
 
     @property
     def accepted(self) -> tuple[str, ...]:
         return (self.expect, *self.also_accept)
+
+    @property
+    def expected_mode(self) -> str:
+        return self.mode or ("judgement" if self.type == "judgement" else "lookup")
 
 
 @dataclass(frozen=True)
@@ -102,6 +109,7 @@ def _item(entry: dict) -> Item:
             status=entry.get("status", "draft"),
             history=tuple(Turn(h["question"], h["answer"]) for h in entry.get("history", [])),
             also_accept=tuple(entry.get("also_accept", [])),
+            mode=entry.get("mode"),
         )
     except KeyError as exc:
         raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc
