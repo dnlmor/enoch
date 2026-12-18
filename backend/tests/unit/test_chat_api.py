@@ -366,7 +366,8 @@ def test_compare_question_gets_a_longer_answer_budget(ctx):
     llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
     ask(client, "What do these documents say about sunlight?", [first, second])
     ask(client, "How do plants use sunlight?", [first])
-    assert seen == [1024, 512]
+    ask(client, "Suggest ideas for using sunlight better.", [first])
+    assert seen == [1024, 512, 1024]
 
 
 def test_general_knowledge_is_off_by_default(ctx):

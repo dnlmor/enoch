@@ -616,3 +616,38 @@ Conclusion: the section works as designed (separate, labelled, never cited, grou
 untouched), but its content can be confidently wrong, including about facts older than its
 knowledge. Only the label and the separation protect the user; a prompt cannot fix a 9B
 model's memory. `gk-01` is the clearest example of why answers are grounded by default.
+
+## Milestone 8 summary (closed 2026-12-18)
+
+Final run on qwen3.5:9b, all 103 items (`m8-final-1/2/3`), then `m8-tokens` after
+brainstorm and judgement answers also got 1,024 tokens (`rs-07` and `jd-01` had stopped
+mid-reasoning at 512; their verdicts were already correct).
+
+| | Before Milestone 8 (qwen3:4b-instruct, 7f) | After Milestone 8 (qwen3.5:9b) |
+|---|---|---|
+| Correct outcomes | – | 102/103 |
+| Earlier 67 items | 64/67 | 66/67 (`rg-04`: correct formula, partial by an over-careful note; passed in every earlier 9B run) |
+| Reasoning | 11/12 | 12/12 |
+| Judgement verdicts | ~5/10 | 8/10 |
+| Traps refused | 1/1 | 4/4 |
+| Multi-document and broad | – | 7/7 outcomes |
+| "Beyond your documents" given when asked | – | 4/4 |
+| Answers using a forbidden fact | 0% | 0% |
+| Median total time (lookups / other kinds) | ~7–9 s / – | ~11–16 s / ~15–18 s |
+
+What Milestone 8 added: question routing (lookup, judgement, brainstorm, compare, broad),
+the switch to qwen3.5:9b (thinking off), judgement two-step (built, off by default),
+coverage of several documents and broad questions by retrieval, longer answers where
+needed, truncation flagged, cited-refusal detection, and the opt-in "Beyond your
+documents" section.
+
+**Known limits carried into Version 1** (targets for any future model, hardware or a
+"deep research" mode):
+
+- `jd-02`, `jd-08`, `br-02`: placings and comparisons in ranked results (a second place
+  counted as a win; 35% chosen over 40%; a winner filled in at a passage boundary).
+- `br-01`: "for each X" across separate sections needs one search per item.
+- `md-03`: a vague comparison retrieves a paper's introduction rather than its method.
+- "Beyond your documents" can be confidently wrong (`gk-01` once invented an old world
+  record) or honestly unsure (next run); it is labelled and never used as grounding.
+- Run-to-run variation in over-careful notes (`rg-04`).

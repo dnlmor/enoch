@@ -91,8 +91,9 @@ class ChatResult:
 # Passages for a question about every item ("list all the ...") and the most for a
 # question about several documents (two per document).
 BROAD_TOP_K = 10
-# Answer tokens for compare and broad questions (lookups keep the configured 512).
+# Answer tokens for these kinds of question (lookups keep the configured 512).
 LONG_ANSWER_TOKENS = 1024
+LONG_ANSWER_MODES = ("compare", "broad", "brainstorm", "judgement")
 
 
 def retrieval_plan(
@@ -198,9 +199,9 @@ def _grounded_answer(
     # lookups get none) and, for questions about several documents or every item, more
     # passages.
     mode, top_k, cover = retrieval_plan(prompt_question, len(set(document_ids)), retrieval_settings)
-    if mode in ("compare", "broad"):
-        # Document-by-document and every-item answers are longer: at 512 tokens the last
-        # document was cut off (8c, md-03/md-04).
+    if mode in LONG_ANSWER_MODES:
+        # Document-by-document, every-item, idea and verdict answers are longer: at 512
+        # tokens they stopped mid-sentence (8c md-03/md-04; final M8 run rs-07, jd-01).
         options = replace(options, num_predict=max(options.num_predict, LONG_ANSWER_TOKENS))
     retrieval = retrieve(
         repository=repository,
