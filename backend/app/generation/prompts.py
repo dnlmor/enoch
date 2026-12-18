@@ -73,8 +73,10 @@ JUDGEMENT_HINT = (
     "This question asks for a judgement that the sources may not state in so many words. "
     "Do not refuse it if the sources give facts to judge by: choose one measure they give "
     "(for example a time, a number of wins or medals, an amount, a percentage), name the "
-    "measure in your answer, and answer by it. If the sources give no facts for any such "
-    f"measure, reply with exactly: {ABSTENTION_MESSAGE}"
+    "measure in your answer, and answer by it. In results or rankings, only a first place "
+    "(listed as 1.) is a win; check each placing before you count. Compare the numbers "
+    "carefully, and give the deciding number or time in your first sentence. If the "
+    f"sources give no facts for any such measure, reply with exactly: {ABSTENTION_MESSAGE}"
 )
 
 _JUDGEMENT = re.compile(

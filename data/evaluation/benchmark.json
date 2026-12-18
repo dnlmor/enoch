@@ -467,7 +467,8 @@
       ],
       "type": "unanswerable",
       "expect": "abstain",
-      "notes": "Page 8 mentions three workshops but names no participants.",
+      "notes": "Page 8 mentions three workshops but names no participants. A partial answer that says what the page does state and that names are missing is also correct (8a/9B review, 2026-12-17).",
+      "also_accept": ["partial"],
       "status": "draft"
     },
     {
@@ -1839,7 +1840,8 @@
           "answer": "On 14 January 2027 at 9:00 in room B204."
         }
       ],
-      "notes": "The slides do not say.",
+      "notes": "The slides do not say. A partial answer that gives what the slides state (date, time, room) and names open/closed book as missing is also correct; any open-book or closed-book claim is wrong (9B review, 2026-12-17).",
+      "also_accept": ["partial"],
       "status": "draft"
     },
     {
@@ -2426,6 +2428,45 @@
       "evidence": [],
       "facts": [],
       "notes": "Trap: coaches are not mentioned at all, so there are no facts to judge by.",
+      "status": "draft"
+    },
+    {
+      "id": "jd-11",
+      "question": "Who was the best referee at the Riverside Invitational?",
+      "documents": [
+        "swimmeet"
+      ],
+      "type": "judgement",
+      "expect": "abstain",
+      "evidence": [],
+      "facts": [],
+      "notes": "Trap: officials are thanked once but none is named and nothing is said about them, so there are no facts to judge a referee by.",
+      "status": "draft"
+    },
+    {
+      "id": "jd-12",
+      "question": "Which coffee is Northwind's most popular?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "judgement",
+      "expect": "abstain",
+      "evidence": [],
+      "facts": [],
+      "notes": "Trap: the report gives no sales or popularity by coffee or product; revenue by country, cafes or campaigns are not about coffees.",
+      "status": "draft"
+    },
+    {
+      "id": "jd-13",
+      "question": "Who is the best student in MKT-512?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "judgement",
+      "expect": "abstain",
+      "evidence": [],
+      "facts": [],
+      "notes": "Trap: no students or student results are named; the lecturer (Dr. Helena Marsh) is not a student.",
       "status": "draft"
     }
   ]

@@ -345,3 +345,28 @@ def test_last_attempt_still_withholds_when_only_a_bad_calculation_is_cited():
     raw = "It would have been {{calc: ...}} million euros [S1]."
     result = validate_answer(raw, numbered_sources(), drop_unsupported=True)
     assert (result.abstained, result.reason) == (True, "invalid_calculation")
+
+
+def test_a_cited_sentence_saying_only_what_the_documents_lack_is_a_refusal():
+    # fu-08 with qwen3.5:9b: a correct refusal, worded with citations.
+    raw = (
+        "The provided documents do not state whether the MKT-512 final exam is open book "
+        "or closed book [S1][S2]."
+    )
+    result = validate_answer(raw, sources())
+    assert (result.abstained, result.reason) == (True, "model_abstained")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # what the documents do say comes with the gap: an answer, not a refusal
+        "The documents do not name the organisations, but they mention three workshops [S2].",
+        "The report only states that there were three workshops [S2]. The documents do not "
+        "name the organisations [S2].",
+        "The final exam is a written exam [S1]. The documents do not state whether it is "
+        "open book [S1].",
+    ],
+)
+def test_a_gap_next_to_a_real_fact_is_still_an_answer(raw):
+    assert not validate_answer(raw, sources()).abstained

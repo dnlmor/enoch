@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.generation.options import GenerationOptions
@@ -55,11 +55,19 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = Field(default=60, ge=0)
     chunk_max_tokens: int = Field(default=510, gt=0, le=510)
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:4b-instruct"
+    ollama_model: str = "qwen3.5:9b"
     ollama_temperature: float = Field(default=0.1, ge=0, le=2)
     ollama_num_ctx: int = Field(default=4096, ge=1024, le=131072)
     ollama_num_predict: int = Field(default=512, ge=32, le=4096)
     ollama_timeout_seconds: float = Field(default=120, gt=0, le=600)
+    # qwen3.5 thinks by default: false turns it off (decided 2026-12-17: thinking off
+    # unless the 9B falls short). For a model without thinking, such as the earlier
+    # qwen3:4b-instruct, set OLLAMA_THINK=null so nothing is sent.
+    ollama_think: bool | None = False
+    # Judgement questions in two steps (facts listed, checked, then judged). Off since
+    # 2026-12-18: on qwen3.5:9b step A gave a usable table for 4 of 10 judgement items
+    # (none for the MVP question) and added 8-19 s; kept for weaker models (V1.5).
+    judgement_two_step: bool = False
     # Log raw model output when an answer is withheld (development aid; it can
     # quote document text, so keep it off for any shared or public deployment).
     log_withheld_model_output: bool = True
@@ -105,6 +113,15 @@ class Settings(BaseSettings):
             max_tokens=self.chunk_max_tokens,
         )
 
+    @field_validator("ollama_think", mode="before")
+    @classmethod
+    def _think_unset(cls, value):
+        # OLLAMA_THINK=null (or none, default, empty): send nothing, for models
+        # without thinking such as qwen3:4b-instruct.
+        if isinstance(value, str) and value.strip().lower() in ("", "null", "none", "default"):
+            return None
+        return value
+
     @model_validator(mode="after")
     def _check_chunking(self) -> Settings:
         self.chunking  # raises ValueError on an inconsistent combination  # noqa: B018
@@ -143,6 +160,8 @@ class Settings(BaseSettings):
             temperature=self.ollama_temperature,
             num_ctx=self.ollama_num_ctx,
             num_predict=self.ollama_num_predict,
+            think=self.ollama_think,
+            judgement_two_step=self.judgement_two_step,
             question_first=self.prompt_question_first,
         )
 

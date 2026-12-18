@@ -3,7 +3,7 @@
 import logging
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
@@ -14,6 +14,14 @@ from app.generation.followup import (
     context_search_query,
     render_history,
     rewrite_question,
+)
+from app.generation.judgement import (
+    EXTRACT_NUM_PREDICT,
+    EXTRACT_SCHEMA,
+    build_extract_messages,
+    build_judge_messages,
+    parse_facts,
+    render_facts,
 )
 from app.generation.llm_client import ChatModel, GenerationOptions
 from app.generation.prompts import (
@@ -61,6 +69,11 @@ class ChatResult:
     repaired: bool = False  # the model was asked once to fix its arithmetic
     abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
     mode: str = "lookup"  # how the question was routed: lookup, judgement or brainstorm
+    # Judgement questions (two steps): checked facts given to the judge, None when the
+    # single-step prompt was used; rows dropped because their passage did not support them.
+    judgement_facts: int | None = None
+    judgement_facts_dropped: int = 0
+    judgement_table: str | None = None  # the checked facts as given to the judge
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
 
 
@@ -129,6 +142,11 @@ def answer_question(
     budget = context_budget(options, extra)
     sources = select_sources(hits, embedder.count_tokens, budget)
 
+    judgement_facts: int | None = None
+    judgement_dropped = 0
+    judgement_table: str | None = None
+    extract_ms: float | None = None
+
     def result(
         answer,
         abstained,
@@ -146,6 +164,9 @@ def answer_question(
         done = time.perf_counter()
         return ChatResult(
             mode=mode,
+            judgement_facts=judgement_facts,
+            judgement_facts_dropped=judgement_dropped,
+            judgement_table=judgement_table,
             repaired=repaired,
             abstention_detail=detail,
             dropped_sentences=dropped_sentences,
@@ -166,6 +187,7 @@ def answer_question(
                 "retrieval": (t_retrieved - started) * 1000,
                 "generation": (done - t_retrieved) * 1000,
                 "total": (done - started) * 1000,
+                **({"judgement_extract": extract_ms} if extract_ms is not None else {}),
                 **(llm_timings or {}),
             },
         )
@@ -183,6 +205,35 @@ def answer_question(
         history=history_text,
         mode=mode,
     )
+    if mode == "judgement" and options.judgement_two_step:
+        # Step A: list the relevant facts as JSON; rows their passage doesn't support are
+        # dropped. Step B (below) judges from those facts alone. With no usable facts the
+        # single-step prompt above is kept.
+        t_extract = time.perf_counter()
+        extract = llm.chat(
+            build_extract_messages(prompt_question, sources),
+            replace(
+                options,
+                temperature=0.0,
+                num_predict=EXTRACT_NUM_PREDICT,
+                response_format=EXTRACT_SCHEMA,
+                # Listing facts is copying, not reasoning: never spend tokens thinking.
+                think=None if options.think is None else False,
+            ),
+        )
+        extract_ms = (time.perf_counter() - t_extract) * 1000
+        extracted = parse_facts(extract.text, sources)
+        judgement_dropped = extracted.dropped
+        if extracted.facts:
+            judgement_facts = len(extracted.facts)
+            judgement_table = render_facts(extracted.facts)
+            messages = build_judge_messages(prompt_question, extracted.facts, history_text)
+        logger.info(
+            "Judgement facts: %d kept, %d dropped%s",
+            len(extracted.facts),
+            extracted.dropped,
+            "" if extracted.parsed else " (reply was not readable JSON)",
+        )
     response = llm.chat(messages, options)
     notify("validating")
     # Numbers the answer may use besides the sources: the question and earlier turns
@@ -230,10 +281,11 @@ def answer_question(
         logger.info("Uncited reasoning section removed from the answer")
 
     partial = validated.partial
-    if mode == "brainstorm" and partial and not validated.abstained:
-        # Ideas built on cited facts answer the question even when the model notes data
-        # it would like to have (costs, projections); the note is kept, not shown as a gap.
-        logger.info("Brainstorm answer: 'not covered' note kept but not marked partial")
+    if mode in ("brainstorm", "judgement") and partial and not validated.abstained:
+        # Ideas built on cited facts, or a verdict by a named measure, answer the question
+        # even when the model notes data it would like to have (costs, other measures);
+        # the note is kept, not shown as a gap.
+        logger.info("%s answer: 'not covered' note kept but not marked partial", mode)
         partial = False
 
     return result(

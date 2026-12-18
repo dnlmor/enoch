@@ -12,3 +12,10 @@ class GenerationOptions:
     seed: int | None = None
     # Prompt layout: the question before the sources as well as after them.
     question_first: bool = True
+    # Thinking (reasoning) output for models that have it, e.g. qwen3.5: False turns it
+    # off, None leaves the model's default and sends nothing (models without thinking).
+    think: bool | None = None
+    # Judgement questions: list and check the facts first, then judge (Milestone 8b).
+    judgement_two_step: bool = True
+    # JSON schema the reply must follow (Ollama's `format`); None for free text.
+    response_format: dict | None = None

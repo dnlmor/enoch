@@ -93,6 +93,10 @@ def validate_answer(
     text, reasoning, dropped = _normalise_reasoning(text)
 
     answered, partial, not_covered = _split_partial(text)
+    if _only_says_not_stated(answered):
+        # "The documents do not state whether the exam is open book [S1][S2]." is a
+        # refusal even with citations: it cites what the passages lack, not a fact.
+        return _abstain("model_abstained")
     cited_ids = _cited_ids(answered)
     if not cited_ids:
         # Nothing supported remains (e.g. "I couldn't find X or Y"): full abstention.
@@ -222,6 +226,11 @@ _GAP_SENTENCE = re.compile(
     r"(?:mention|specify|state|say|provide|include|contain|give|report|list|describe|cover)\b",
     re.IGNORECASE,
 )
+# Words that turn "X is not stated" into an answer: "..., but the report says Y [S1]".
+_CONTRAST = re.compile(
+    r"\b(?:but|however|although|though|while|whereas|except|instead|only|apart)\b|;",
+    re.IGNORECASE,
+)
 # A sentence ends at . ! or ? followed by whitespace or the end, so "0.95" stays whole.
 _SENTENCE = re.compile(r"[^\n]+?(?:[.!?](?=\s|$)|(?=\n)|$)")
 
@@ -286,6 +295,18 @@ def _drop_sentences(text: str, is_bad) -> tuple[str, int]:
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
+
+
+def _only_says_not_stated(text: str) -> bool:
+    """True when every sentence only says the sources lack something (cited or not), with
+    nothing they do say. An answer with a reasoning section is never treated this way."""
+    if REASONING_HEADING in text:
+        return False
+    sentences = [m.group(0).strip() for m in _SENTENCE.finditer(text)]
+    sentences = [s for s in sentences if _CITATION_GROUP.sub("", s).strip(" .")]
+    return bool(sentences) and all(
+        _GAP_SENTENCE.search(s) and not _CONTRAST.search(s) for s in sentences
+    )
 
 
 def _calculation_ok(sentence: str, grounded) -> bool:

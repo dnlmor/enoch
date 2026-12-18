@@ -282,3 +282,69 @@ def test_a_second_failed_check_withholds_when_nothing_cited_remains(ctx):
     assert body["abstained"] is True
     assert body["abstention_reason"] == "wrong_calculation"
     assert len(llm.calls) == 2
+
+
+MEET_PAGES = [
+    "Women's 50 m freestyle final: 1. Elena Ruiz 25.30. 2. Hana Sato 25.52.",
+    "Men's 50 m freestyle final: 1. Mateo Varga 22.41.",
+]
+
+
+@pytest.fixture
+def two_step():
+    # Step A is off by default since 2026-12-18; these tests exercise it explicitly.
+    app.dependency_overrides[get_settings] = lambda: get_settings().model_copy(
+        update={"judgement_two_step": True}
+    )
+    yield
+    app.dependency_overrides.pop(get_settings, None)
+
+
+def test_judgement_question_is_answered_from_checked_facts(ctx, two_step):
+    import json
+
+    client, _, llm = ctx
+    doc = upload(client, MEET_PAGES)
+
+    def script(messages):
+        if "You do not answer the question" in messages[0]["content"]:
+            return json.dumps(
+                {
+                    "facts": [
+                        {"candidate": "Mateo Varga", "fact": "won in 22.41", "source": "S1"},
+                        {"candidate": "Elena Ruiz", "fact": "won in 19.99", "source": "S1"},
+                    ]
+                }
+            )
+        assert "<facts>" in messages[1]["content"] and "19.99" not in messages[1]["content"]
+        return "By time, Mateo Varga is the fastest: 22.41 seconds [S1]."
+
+    llm.reply = script
+    body = ask(client, "Who is the fastest swimmer?", [doc]).json()
+    assert body["abstained"] is False and "Mateo Varga" in body["answer"]
+    assert len(llm.calls) == 2
+    assert "judgement_extract" in body["timings_ms"]
+
+
+def test_judgement_falls_back_to_one_step_without_usable_facts(ctx, two_step):
+    client, _, llm = ctx
+    doc = upload(client, MEET_PAGES)
+
+    def script(messages):
+        if "You do not answer the question" in messages[0]["content"]:
+            return "not json"
+        assert "<sources>" in messages[1]["content"]
+        return "By time, Mateo Varga is the fastest: 22.41 seconds [S1]."
+
+    llm.reply = script
+    body = ask(client, "Who is the fastest swimmer?", [doc]).json()
+    assert body["abstained"] is False and len(llm.calls) == 2
+
+
+def test_judgement_question_takes_one_step_by_default(ctx):
+    client, _, llm = ctx
+    doc = upload(client, MEET_PAGES)
+    llm.reply = "By time, Mateo Varga is the fastest: 22.41 seconds [S1]."
+    body = ask(client, "Who is the fastest swimmer?", [doc]).json()
+    assert body["abstained"] is False and len(llm.calls) == 1
+    assert "judgement_extract" not in body["timings_ms"]

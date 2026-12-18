@@ -1,5 +1,5 @@
 """End-to-end with the real Ollama model and embedder.
-Run with ENOCH_RUN_LLM_TESTS=1 (make test-llm); needs Ollama + qwen3:4b-instruct."""
+Run with ENOCH_RUN_LLM_TESTS=1 (make test-llm); needs Ollama + qwen3.5:9b (or OLLAMA_MODEL)."""
 
 import os
 from uuid import uuid4
@@ -47,7 +47,7 @@ def require_ollama(base_url: str, model: str) -> None:
 def setup():
     # Not OLLAMA_BASE_URL: conftest points that at a closed port for unit tests.
     base_url = os.environ["ENOCH_REAL_OLLAMA_BASE_URL"]
-    model = os.environ.get("OLLAMA_MODEL", "qwen3:4b-instruct")
+    model = os.environ.get("OLLAMA_MODEL", "qwen3.5:9b")
     require_ollama(base_url, model)
     embedder = SentenceTransformerEmbedder("BAAI/bge-small-en-v1.5")
     llm = OllamaClient(base_url, model)
@@ -83,7 +83,8 @@ def ask(setup, question):
         document_ids=[doc_id],
         question=question,
         retrieval_settings=RetrievalSettings(top_k=3),
-        options=GenerationOptions(),
+        # qwen3.5 thinks by default (turned off); qwen3:4b-instruct has no thinking.
+        options=GenerationOptions(think=None if llm.model_name == "qwen3:4b-instruct" else False),
     )
 
 

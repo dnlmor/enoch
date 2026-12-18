@@ -124,6 +124,9 @@ class ItemResult:
     abstention_detail: str | None = None  # what failed a check, e.g. which number
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
     mode: str | None = None  # how the router classified the question
+    judgement_facts: int | None = None  # checked facts given to the judge (two steps)
+    judgement_facts_dropped: int = 0
+    judgement_table: str | None = None
     expected_mode: str | None = None
 
 
@@ -166,7 +169,17 @@ def main() -> None:
             for key, doc_id in doc_ids.items()
         }
         results = [
-            _run_item(item, doc_ids, page_texts, repository, embedder, llm, settings, args.followup)
+            _run_item(
+                item,
+                doc_ids,
+                page_texts,
+                repository,
+                embedder,
+                llm,
+                settings,
+                args.followup,
+                seed=args.seed,
+            )
             for item in benchmark.items
         ]
         if llm is not None:
@@ -197,6 +210,23 @@ def _parse_args() -> argparse.Namespace:
         "--hybrid", choices=["on", "off"], help="override hybrid (vector + keyword) search"
     )
     parser.add_argument("--model", help="override the Ollama model")
+    parser.add_argument(
+        "--think",
+        choices=["on", "off", "default"],
+        help="ask the model to think or not (qwen3.5); default sends nothing "
+        "(for models without thinking, e.g. qwen3:4b-instruct)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=EVAL_SEED,
+        help="sampling seed (repeat with other seeds to see how stable answers are)",
+    )
+    parser.add_argument(
+        "--two-step",
+        choices=["on", "off"],
+        help="judgement questions: list and check facts first (on) or answer in one step",
+    )
     parser.add_argument(
         "--followup",
         choices=["rewrite", "context", "none"],
@@ -233,6 +263,10 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["retrieval_hybrid"] = args.hybrid == "on"
     if args.model:
         update["ollama_model"] = args.model
+    if args.think:
+        update["ollama_think"] = None if args.think == "default" else args.think == "on"
+    if args.two_step:
+        update["judgement_two_step"] = args.two_step == "on"
     if args.question_first:
         update["prompt_question_first"] = args.question_first == "on"
     if args.chunk_target:
@@ -327,6 +361,7 @@ def _run_item(
     llm: OllamaClient | None,
     settings: Settings,
     followup: str = "rewrite",
+    seed: int = EVAL_SEED,
 ) -> ItemResult:
     key_of = {v: k for k, v in doc_ids.items()}
     strict = []
@@ -393,7 +428,7 @@ def _run_item(
         return result
 
     options = settings.generation
-    options = type(options)(**{**asdict(options), "seed": EVAL_SEED})
+    options = type(options)(**{**asdict(options), "seed": seed})
     try:
         chat = answer_question(
             repository=repository,
@@ -427,6 +462,9 @@ def _run_item(
         )
     result.not_covered = chat.not_covered
     result.mode = chat.mode
+    result.judgement_facts = chat.judgement_facts
+    result.judgement_facts_dropped = chat.judgement_facts_dropped
+    result.judgement_table = chat.judgement_table
     result.expected_mode = item.expected_mode
     result.repaired = chat.repaired
     result.abstention_detail = chat.abstention_detail
@@ -505,7 +543,14 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "errors": sum(1 for r in results if r.error),
             }
         )
-        for key in ("retrieval", "generation", "llm_prompt_eval", "llm_decode", "total"):
+        for key in (
+            "retrieval",
+            "judgement_extract",
+            "generation",
+            "llm_prompt_eval",
+            "llm_decode",
+            "total",
+        ):
             values = [r.timings_ms[key] for r in generated if key in r.timings_ms]
             summary[f"{key}_ms_p50"] = percentile(values, 0.5)
             summary[f"{key}_ms_p90"] = percentile(values, 0.9)
@@ -533,10 +578,11 @@ def _report(args, settings, benchmark, ingest_info, results) -> dict[str, Any]:
         "config": {
             "embedding_model": settings.embedding_model,
             "llm": None if args.retrieval_only else settings.ollama_model,
+            "think": settings.ollama_think,
             "chunking": asdict(settings.chunking),
             "retrieval": asdict(settings.retrieval),
             "generation": asdict(settings.generation),
-            "seed": None if args.retrieval_only else EVAL_SEED,
+            "seed": None if args.retrieval_only else args.seed,
             "all_documents": args.all_documents,
             "followup": args.followup,
         },
@@ -588,6 +634,7 @@ PCT_KEYS = [
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
+    ("judgement_extract_ms", "Judgement step A: listing facts"),
     ("llm_prompt_eval_ms", "Model reading the prompt"),
     ("llm_decode_ms", "Model writing the answer"),
     ("total_ms", "Total"),
@@ -670,6 +717,11 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 problems.append(f"forbidden {r.forbidden_found}")
             if r.dropped_sentences:
                 problems.append(f"{r.dropped_sentences} sentence(s) removed")
+            if r.judgement_facts is not None or r.judgement_facts_dropped:
+                problems.append(
+                    f"judgement facts: {r.judgement_facts or 0} kept, "
+                    f"{r.judgement_facts_dropped} dropped"
+                )
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

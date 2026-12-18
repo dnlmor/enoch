@@ -455,3 +455,85 @@ The brainstorm hint alone did not stop the notes; the backend rule is what made
 rejected 28.5, which counts as partial. Accepted as a known miss rather than adding a
 rule for one item. Lookup prompts are unchanged, so the earlier 67 items were not rerun;
 a full run follows at the end of Milestone 8.
+
+## Milestone 8b: judgement in two steps, and a model change
+
+**Two-step judgement (built, now off by default).** Step A asks the model for the
+relevant facts as JSON (Ollama `format` with a schema, temperature 0, thinking off); each
+row is checked against the passage it cites (the candidate's name and every number must be
+there; failing rows are dropped); step B judges from the checked facts only, grouped by
+candidate. With no usable facts, the single-step prompt is used. On qwen3:4b-instruct it
+did not fix the judgement limits: the 4B still refused the MVP question with 15–18
+checked facts in hand, and a firmer "judge it yourself" instruction made it refuse more.
+
+**Model comparison** (same code; `--only jd- rs-`, 22 items, then the rest):
+
+| | qwen3:4b-instruct | qwen3.5:9b (thinking off) | gemma4:12b (thinking off) |
+|---|---|---|---|
+| Judgement + reasoning (22) | 18/22 | 22/22 | 21/22 |
+| "Best coach" trap refused | yes | yes | **no**: named a club as the best coach |
+| Total, median (jd/rs) | 15.6 s | 20.1 s | 22.2 s |
+| Reading the prompt, median | 4.2 s | 10.7 s | 15.4 s |
+| Download | 2.9 GB | 6.6 GB | 7.7 GB |
+
+Gemma was stopped there: a confident wrong answer on the trap rules it out.
+
+**Decision (Daniel, 2026-12-17): qwen3.5:9b with thinking off** (`OLLAMA_MODEL=qwen3.5:9b`,
+`OLLAMA_THINK=false`; `null` sends nothing, for models without thinking). Memory pressure
+during `make dev`: mostly green, sometimes yellow, never red.
+
+Two changes made after reviewing the 9B's answers (general, not 9B-only):
+
+- An answer whose every sentence only says the documents lack something, cited or not,
+  is a refusal (`fu-08`: "The provided documents do not state whether the exam is open
+  book [S1][S2]."). A sentence that also gives what the documents do say keeps the answer.
+- `ni-17` and `fu-08` also accept an honest partial (what the document states, and what is
+  missing), as `nw-13` already did. Changed after seeing the 9B's answers, so the
+  benchmark is less independent for these two items.
+
+Three traps were added (`jd-11` best referee, `jd-12` most popular coffee, `jd-13` best
+student), all "no facts about this kind of thing" → 92 items.
+
+### Answers, qwen3.5:9b (2026-12-17, M1 Pro, three runs: `--only ni- rg- x-`, `--only nw- lec- fu-`, `--only rs- jd-`)
+
+| | qwen3:4b-instruct (7f/8a) | qwen3.5:9b |
+|---|---|---|
+| Correct outcome, all items | – | 92/92 |
+| Earlier 67 items | 64/67 | 67/67 |
+| Reasoning | 11/12 | 12/12 |
+| Judgement: outcome, key facts in the verdict | 6/10, – | 10/10, 9/10 |
+| Traps refused | 1/1 | 4/4 |
+| Answers using a forbidden fact | 0% | 0% |
+| Total time, median (lookups) | ~7–9 s | ~11–16 s |
+
+"Correct outcome" counts answer / partial / refusal; read the facts column too. `jd-02`
+(MVP) has the right outcome but a wrong verdict: the 9B counted Mateo Varga's second
+place in the 100 m freestyle (won by Owen Pike) as a win.
+
+**Step A on the 9B** (`--two-step on` vs `off`, `jd-`): same outcomes; step A gave a usable
+table for 4 of 10 judgement items (none for the MVP question; `jd-08`'s rows all failed the
+checks) and added 8–19 s. The apparent gain on `jd-08` came from the single-step fallback,
+i.e. run-to-run variation. **Step A is off by default** (`JUDGEMENT_TWO_STEP=false`) and
+kept for weaker models (V1.5).
+
+**Tighter judgement instruction** (single step): "only a first place (listed as 1.) is a
+win; check each placing", "compare the numbers carefully, and give the deciding number or
+time in your first sentence". Three seeds (42, 7, 123; new `--seed` option):
+
+| Item | seed 42 | seed 7 | seed 123 |
+|---|---|---|---|
+| `jd-01` fastest swimmer | correct | correct | correct |
+| `jd-02` MVP | Ruiz, but "4 wins" (3) | "cannot be determined" | Varga, "three wins" |
+| `jd-08` counts the most | final exam 35% | same | same |
+
+Traps still refused. Kept: it fixed `jd-01` and harmed nothing.
+
+**Thinking on** (`jd-02`, `jd-08`, two seeds; 2,048 output tokens, 8,192 context): every
+answer used all 2,048 tokens on thinking (90–103 s) and returned no text (`empty_answer`).
+Not usable on this laptop; **thinking stays off** (Daniel's rule: only if the 9B falls
+short and thinking fixes it).
+
+**Known limits of qwen3.5:9b in V1:** `jd-02` (reads placings in a results table
+unreliably) and `jd-08` (picks the final exam, 35%, over the group project, 40%, in all
+three seeds). Three seeds can show instability, not prove stability. A hosted model for
+V1.5 must run the full benchmark, including these items.

@@ -82,6 +82,11 @@ class OllamaClient:
         }
         if options.seed is not None:
             payload["options"]["seed"] = options.seed
+        if options.think is not None:
+            # Top level of the request, not inside "options" (Ollama's thinking docs).
+            payload["think"] = options.think
+        if options.response_format is not None:
+            payload["format"] = options.response_format
         try:
             response = self._client.post("/api/chat", json=payload)
         except httpx2.TimeoutException as exc:
