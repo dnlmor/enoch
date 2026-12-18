@@ -50,7 +50,7 @@ from app.generation.followup import context_search_query
 from app.generation.llm_client import OllamaClient
 from app.generation.prompts import REASONING_HEADING
 from app.ingestion.embedder import SentenceTransformerEmbedder
-from app.ingestion.validation import validate_pdf
+from app.ingestion.validation import validate_upload
 from app.retrieval.retriever import retrieve
 from app.services.chat_service import answer_question, retrieval_plan
 from app.services.ingestion_service import process_document
@@ -316,14 +316,14 @@ def _ingest(
                 "`python -m app.evaluation.synthetic`."
             )
         data = path.read_bytes()
-        validated = validate_pdf(
+        validated = validate_upload(
             data,
             filename=spec.file,
-            content_type="application/pdf",
+            content_type=None,
             max_bytes=settings.max_upload_bytes,
             max_pages=settings.max_pdf_pages,
         )
-        storage_key = new_storage_key(EVAL_OWNER_ID)
+        storage_key = new_storage_key(EVAL_OWNER_ID, validated.kind)
         storage.save(storage_key, data)
         record = repository.create(
             owner_id=EVAL_OWNER_ID,

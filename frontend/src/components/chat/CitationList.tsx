@@ -23,7 +23,7 @@ export function CitationCard({ citation, messageId }: { citation: Citation; mess
           {citation.filename}
         </span>
         <span className="shrink-0 text-zinc-500 tabular-nums">
-          {formatPages(citation.page_numbers)}
+          {formatPages(citation.page_numbers, citation.filename)}
         </span>
       </div>
       <p

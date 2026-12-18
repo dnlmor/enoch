@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { checkLibrarySpace, checkPdf } from '../lib/files'
+import { checkFile, checkLibrarySpace } from '../lib/files'
 import { ApiError, uploadDocument } from '../services/api'
 import { DOCUMENTS_KEY } from './useDocuments'
 
@@ -20,7 +20,7 @@ export function useUpload(usedBytes: number) {
     // Count files accepted in this same batch so a multi-file drop can't overfill.
     let planned = usedBytes
     for (const file of Array.from(files ?? [])) {
-      const problem = checkPdf(file) ?? checkLibrarySpace(file, planned)
+      const problem = checkFile(file) ?? checkLibrarySpace(file, planned)
       if (problem) {
         setError(problem)
         continue

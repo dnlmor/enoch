@@ -55,6 +55,27 @@ def test_upload_accepts_pdf_and_processes_it(ctx):
     assert key.startswith(f"{OWNER}/") and "report" not in key
 
 
+def test_upload_accepts_a_presentation_and_processes_it_by_slide(ctx):
+    from app.evaluation.synthetic_pptx import deck_pptx
+
+    client, repo, storage = ctx
+    response = upload(
+        client,
+        deck_pptx(),
+        "season-plan.pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    )
+    assert response.status_code == 202
+    doc = response.json()
+    detail = client.get(f"/api/v1/documents/{doc['id']}").json()
+    assert detail["status"] == "ready" and detail["page_count"] == 7
+    (key,) = storage.files
+    assert key.endswith(".pptx")
+    pages = [p.page_number for p in repo.get_pages(OWNER, repo.list(OWNER)[0].id)]
+    assert pages == [1, 2, 3, 5, 6, 7]  # slide 4 is hidden
+    assert detail["chunk_count"] == 6  # one passage per visible slide
+
+
 def test_duplicate_upload_is_rejected_with_existing_id(ctx):
     client, _, _ = ctx
     data = make_pdf(["Same content uploaded twice."])

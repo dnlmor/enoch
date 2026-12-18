@@ -9,10 +9,10 @@ import re
 from typing import Protocol
 from uuid import UUID, uuid4
 
-# "<owner uuid>/<file uuid>.pdf" — nothing else is accepted by any backend.
+# "<owner uuid>/<file uuid>.pdf" or ".pptx" — nothing else is accepted by any backend.
 _KEY_PATTERN = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-    r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$"
+    r"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:pdf|pptx)$"
 )
 
 
@@ -24,8 +24,18 @@ class StorageObjectNotFoundError(LookupError):
     pass
 
 
-def new_storage_key(owner_id: UUID) -> str:
-    return f"{owner_id}/{uuid4()}.pdf"
+FILE_KINDS = ("pdf", "pptx")
+
+
+def new_storage_key(owner_id: UUID, kind: str = "pdf") -> str:
+    if kind not in FILE_KINDS:
+        raise ValueError(f"Unsupported file kind {kind!r}")
+    return f"{owner_id}/{uuid4()}.{kind}"
+
+
+def kind_of(key: str) -> str:
+    """ "pdf" or "pptx", from a validated storage key."""
+    return validate_storage_key(key).rsplit(".", 1)[1]
 
 
 def validate_storage_key(key: str) -> str:

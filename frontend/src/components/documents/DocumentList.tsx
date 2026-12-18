@@ -25,7 +25,7 @@ export function DocumentList({
   if (documents.length === 0) {
     return (
       <p className="px-1 py-2 text-zinc-500">
-        No documents yet. Uploaded PDFs appear here, ready to search.
+        No documents yet. Uploaded PDFs and slides appear here, ready to search.
       </p>
     )
   }
@@ -117,7 +117,9 @@ function DocumentRow({
           )}
           {confirming && (
             <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-              <span className="text-zinc-600">Delete this PDF? Past chats keep their quotes.</span>
+              <span className="text-zinc-600">
+                Delete this document? Past chats keep their quotes.
+              </span>
               <button
                 type="button"
                 onClick={() => remove.mutate()}

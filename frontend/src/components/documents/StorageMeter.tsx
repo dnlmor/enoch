@@ -2,7 +2,7 @@ import { LIBRARY_LIMIT_BYTES, LIBRARY_LIMIT_MB } from '../../lib/files'
 import { formatBytes } from '../../lib/format'
 import type { DocumentInfo } from '../../types/api'
 
-/** How much of the 20 MB library is used, summed from every stored PDF. */
+/** How much of the library (50 MB) is used, summed from every stored file. */
 export function StorageMeter({ documents }: { documents: DocumentInfo[] }) {
   const used = documents.reduce((sum, d) => sum + d.size_bytes, 0)
   const ratio = Math.min(used / LIBRARY_LIMIT_BYTES, 1)

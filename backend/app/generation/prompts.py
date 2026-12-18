@@ -185,15 +185,18 @@ def sanitize_source_text(text: str) -> str:
     return _FORGED_MARKER.sub(r"(ref \1)", text)
 
 
-def _pages(pages: list[int]) -> str:
-    return f"page {pages[0]}" if len(pages) == 1 else f"pages {', '.join(map(str, pages))}"
+def _pages(pages: list[int], filename: str = "") -> str:
+    unit = "slide" if filename.lower().endswith(".pptx") else "page"
+    if len(pages) == 1:
+        return f"{unit} {pages[0]}"
+    return f"{unit}s {', '.join(map(str, pages))}"
 
 
 def render_source(source: Source) -> str:
     hit = source.hit
     header = (
         f'<source id="{source.source_id}" file="{sanitize_source_text(hit.filename)}" '
-        f'location="{_pages(hit.page_numbers)}">'
+        f'location="{_pages(hit.page_numbers, hit.filename)}">'
     )
     return f"{header}\n{sanitize_source_text(hit.text)}\n</source>"
 

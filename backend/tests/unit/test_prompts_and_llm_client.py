@@ -201,3 +201,15 @@ def test_an_answer_stopped_at_the_token_limit_is_marked_truncated():
 
     client = OllamaClient("http://ollama", "m", transport=httpx2.MockTransport(handler))
     assert client.chat([], GenerationOptions()).truncated is True
+
+
+def test_slides_are_labelled_as_slides_in_the_prompt():
+    from uuid import uuid4
+
+    from app.db.documents import ChunkHit
+    from app.generation.prompts import Source, render_source
+
+    hit = ChunkHit(uuid4(), uuid4(), "plan.pptx", 0, [5, 6], "Training camp", 0.2)
+    assert 'location="slides 5, 6"' in render_source(Source("S1", hit))
+    pdf = ChunkHit(uuid4(), uuid4(), "report.pdf", 0, [2], "Revenue", 0.2)
+    assert 'location="page 2"' in render_source(Source("S1", pdf))

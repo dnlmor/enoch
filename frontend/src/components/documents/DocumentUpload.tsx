@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react'
 import { useUpload } from '../../hooks/useUpload'
-import { MAX_UPLOAD_MB } from '../../lib/files'
+import { ACCEPTED_FILES, MAX_UPLOAD_MB } from '../../lib/files'
 import { PlusIcon, Spinner } from '../ui/Icons'
 
 export function DocumentUpload({ usedBytes }: { usedBytes: number }) {
@@ -34,17 +34,17 @@ export function DocumentUpload({ usedBytes }: { usedBytes: number }) {
           className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3 text-[13px] font-medium text-white hover:bg-zinc-700 disabled:opacity-60"
         >
           {pending ? <Spinner className="border-zinc-500" /> : <PlusIcon />}
-          {pending ? 'Uploading…' : 'Upload PDF'}
+          {pending ? 'Uploading…' : 'Upload'}
         </button>
         <p className="mt-2 text-center text-xs text-zinc-500">
-          or drop files here · text PDFs up to {MAX_UPLOAD_MB} MB
+          or drop files here · PDF or PowerPoint (.pptx), up to {MAX_UPLOAD_MB} MB
         </p>
         <input
           ref={inputRef}
           type="file"
-          accept="application/pdf,.pdf"
+          accept={ACCEPTED_FILES}
           multiple
-          aria-label="Upload PDF files"
+          aria-label="Upload PDF or PowerPoint files"
           className="sr-only"
           onChange={(e) => {
             handleFiles(e.target.files)

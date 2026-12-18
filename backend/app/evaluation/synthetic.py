@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 
 from app.evaluation.simple_pdf import make_pdf, wrap_page
+from app.evaluation.synthetic_pptx import DECK_FILE, deck_pptx
 
 NORTHWIND_FILE = "northwind-annual-report-2025.pdf"
 LECTURE_FILE = "mkt512-lecture4-consumer-behaviour.pdf"
@@ -307,6 +308,7 @@ SYNTHETIC_DOCUMENTS = {
     NORTHWIND_FILE: northwind_pdf,
     LECTURE_FILE: lecture_pdf,
     SWIM_MEET_FILE: swim_meet_pdf,
+    DECK_FILE: deck_pptx,  # PowerPoint, Milestone 9a
 }
 
 

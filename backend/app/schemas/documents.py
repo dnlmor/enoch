@@ -9,13 +9,15 @@ from app.db.documents import DocumentRecord
 # User-facing explanations for processing failures (stable codes -> plain language).
 ERROR_MESSAGES: dict[str, str] = {
     "invalid_pdf": "The PDF could not be read. It may be damaged or password-protected.",
+    "invalid_pptx": "The presentation could not be read. It may be damaged or password-protected.",
     "no_extractable_text": (
-        "No text could be extracted. Scanned or image-only PDFs are not supported yet."
+        "No text could be extracted. Scanned PDFs and slides with only pictures are not "
+        "supported yet."
     ),
     "file_missing": "The uploaded file could not be found. Please upload it again.",
     "processing_interrupted": "Processing was interrupted. Please upload the file again.",
     "embedding_error": "The document could not be indexed for search. Please try again.",
-    "processing_error": "Something went wrong while processing this PDF. Please try again.",
+    "processing_error": "Something went wrong while processing this file. Please try again.",
 }
 
 

@@ -1,4 +1,4 @@
-"""Background processing: stored PDF -> page text -> chunks -> embeddings.
+"""Background processing: stored file -> page (or slide) text -> chunks -> embeddings.
 
 Runs after the upload response has been sent. Any failure ends in status
 'failed' with a stable error_code; the document is never left 'processing'
@@ -13,11 +13,12 @@ import pypdfium2 as pdfium
 
 from app.core.metrics import metrics
 from app.db.documents import DocumentRepository
-from app.ingestion.chunker import ChunkingConfig, chunk_pages
+from app.ingestion.chunker import ChunkingConfig, chunk_pages, chunk_slides
 from app.ingestion.cleaner import clean_text
 from app.ingestion.embedder import Embedder
 from app.ingestion.pdf_parser import PageText, parse_pdf
-from app.storage.base import FileStorage, StorageObjectNotFoundError
+from app.ingestion.pptx_parser import InvalidPptxDocument, parse_pptx
+from app.storage.base import FileStorage, StorageObjectNotFoundError, kind_of
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ def process_document(
 
     try:
         data = storage.read(document.storage_key)
-        parsed = parse_pdf(data)
+        slides = kind_of(document.storage_key) == "pptx"
+        parsed = parse_pptx(data) if slides else parse_pdf(data)
         pages = [PageText(p.page_number, clean_text(p.text)) for p in parsed.pages]
         mark = lap("parse", started)
 
@@ -66,7 +68,8 @@ def process_document(
             logger.info("Document %s has no extractable text", document_id)
             return
 
-        chunks = chunk_pages(pages, embedder.count_tokens, chunking)
+        # A presentation is chunked slide by slide: citations then name one slide.
+        chunks = (chunk_slides if slides else chunk_pages)(pages, embedder.count_tokens, chunking)
         mark = lap("chunk", mark)
         try:
             embeddings = embedder.embed_documents([c.text for c in chunks])
@@ -112,6 +115,10 @@ def process_document(
         repository.mark_failed(owner_id, document_id, "embedding_error")
         metrics.count("ingest.failed.embedding_error")
         logger.exception("Embedding failed for document %s", document_id)
+    except InvalidPptxDocument:
+        repository.mark_failed(owner_id, document_id, "invalid_pptx")
+        metrics.count("ingest.failed.invalid_pptx")
+        logger.warning("Document %s could not be parsed as a presentation", document_id)
     except pdfium.PdfiumError:
         repository.mark_failed(owner_id, document_id, "invalid_pdf")
         metrics.count("ingest.failed.invalid_pdf")

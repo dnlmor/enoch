@@ -45,7 +45,7 @@ class FileTooLargeError(AppError):
 class UnsupportedFileTypeError(AppError):
     status_code = 415
     code = "unsupported_file_type"
-    message = "Only PDF files are supported."
+    message = "Only PDF and PowerPoint (.pptx) files are supported."
 
 
 class InvalidPdfError(AppError):
@@ -54,10 +54,19 @@ class InvalidPdfError(AppError):
     message = "The file could not be opened as a PDF. It may be damaged or password-protected."
 
 
+class InvalidPptxError(AppError):
+    status_code = 422
+    code = "invalid_pptx"
+    message = (
+        "The file could not be opened as a PowerPoint presentation. It may be damaged, "
+        "password-protected or an old .ppt file (save it as .pptx)."
+    )
+
+
 class TooManyPagesError(AppError):
     status_code = 422
     code = "too_many_pages"
-    message = "The PDF has more pages than the limit."
+    message = "The file has more pages or slides than the limit."
 
 
 class DuplicateDocumentError(AppError):

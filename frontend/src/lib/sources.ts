@@ -5,7 +5,7 @@ import { formatPages } from './format'
 export function shortName(filename: string, max = 22): string {
   const name =
     filename
-      .replace(/\.pdf$/i, '')
+      .replace(/\.(pdf|pptx)$/i, '')
       .replace(/[_-]+/g, ' ')
       .trim() || filename
   return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name
@@ -44,7 +44,7 @@ export function groupSources(ids: string[], citations: Citation[]): SourceGroup[
 
 export function groupLabel(group: SourceGroup): string {
   if (!group.filename) return group.ids.join(', ')
-  return `${shortName(group.filename)} ${formatPages(group.pages)}`.trim()
+  return `${shortName(group.filename)} ${formatPages(group.pages, group.filename)}`.trim()
 }
 
 export function groupAriaLabel(group: SourceGroup): string {
@@ -53,7 +53,9 @@ export function groupAriaLabel(group: SourceGroup): string {
     numbers.length === 1
       ? `Source ${numbers[0]}`
       : `Sources ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`
-  return group.filename ? `${which}: ${group.filename}, ${formatPages(group.pages)}` : which
+  return group.filename
+    ? `${which}: ${group.filename}, ${formatPages(group.pages, group.filename)}`
+    : which
 }
 
 const TOKEN = /([\p{L}\p{N}][\p{L}\p{N}.,%'’-]*[\p{L}\p{N}%]|[\p{L}\p{N}])/u

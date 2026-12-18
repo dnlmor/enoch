@@ -10,7 +10,7 @@ from app.core.errors import (
     StorageDeletionError,
 )
 from app.db.documents import DocumentRecord, DocumentRepository
-from app.ingestion.validation import sanitize_filename, validate_pdf
+from app.ingestion.validation import sanitize_filename, validate_upload
 from app.storage.base import FileStorage, key_belongs_to, new_storage_key
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def upload_document(
     max_library_bytes: int | None = None,
 ) -> DocumentRecord:
     filename = sanitize_filename(raw_filename)
-    validated = validate_pdf(
+    validated = validate_upload(
         data,
         filename=filename,
         content_type=content_type,
@@ -54,7 +54,7 @@ def upload_document(
                 used_bytes=used, file_bytes=validated.size_bytes, limit_bytes=max_library_bytes
             )
 
-    key = new_storage_key(owner_id)
+    key = new_storage_key(owner_id, validated.kind)
     storage.save(key, data)
     try:
         document = repository.create(

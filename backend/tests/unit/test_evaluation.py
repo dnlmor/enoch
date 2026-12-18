@@ -23,6 +23,7 @@ from app.evaluation.metrics import (
 from app.evaluation.synthetic import SYNTHETIC_DOCUMENTS
 from app.ingestion.cleaner import clean_text
 from app.ingestion.pdf_parser import parse_pdf
+from app.ingestion.pptx_parser import parse_pptx
 
 BENCHMARK = Path(__file__).resolve().parents[3] / "data" / "evaluation" / "benchmark.json"
 
@@ -129,7 +130,8 @@ def test_synthetic_answer_key_matches_the_generated_pdfs():
     pages = {}
     for key, spec in benchmark.documents.items():
         if spec.file in SYNTHETIC_DOCUMENTS:
-            parsed = parse_pdf(SYNTHETIC_DOCUMENTS[spec.file]())
+            data = SYNTHETIC_DOCUMENTS[spec.file]()
+            parsed = parse_pptx(data) if spec.file.endswith(".pptx") else parse_pdf(data)
             pages[key] = {p.page_number: clean_text(p.text) for p in parsed.pages}
 
     checked = 0

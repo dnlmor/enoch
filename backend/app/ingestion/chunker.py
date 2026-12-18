@@ -59,6 +59,21 @@ def chunk_pages(
     return _build_chunks(text, groups, count_tokens, config)
 
 
+def chunk_slides(
+    slides: list[PageText], count_tokens: TokenCounter, config: ChunkingConfig
+) -> list[Chunk]:
+    """Presentations (9a): each slide is its own passage, so a citation names one slide.
+    A slide longer than `max_tokens` is split as usual; passages never span two slides,
+    and a short slide is never merged into its neighbour."""
+    chunks: list[Chunk] = []
+    for slide in slides:
+        if not slide.text.strip():
+            continue
+        for chunk in chunk_pages([slide], count_tokens, config):
+            chunks.append(Chunk(len(chunks), chunk.text, chunk.page_numbers, chunk.token_count))
+    return chunks
+
+
 def _join_pages(pages: list[PageText]) -> tuple[str, list[tuple[int, int, int]]]:
     parts: list[str] = []
     spans: list[tuple[int, int, int]] = []  # (start, end, page_number)

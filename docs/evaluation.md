@@ -651,3 +651,38 @@ documents" section.
 - "Beyond your documents" can be confidently wrong (`gk-01` once invented an old world
   record) or honestly unsure (next run); it is labelled and never used as grounding.
 - Run-to-run variation in over-careful notes (`rg-04`).
+
+## Milestone 9a: PowerPoint slides, text only
+
+Milestone 9 is split (Daniel, 2026-12-18): **9a** text-only slides, **9b** slides with
+tables, images and charts (no video).
+
+- **Upload:** `.pptx` beside PDF (python-pptx 1.0.2, MIT; its XML parser has entity
+  resolution off). Checked on the bytes before parsing: a real zip, at most 5,000 parts
+  and 300 MB expanded (zip bombs), no encrypted parts, no macros (`vbaProject.bin`), and
+  a clear message for old `.ppt` or password-protected files (OLE format).
+- **Text:** each visible slide is a "page" with its real slide number; title first, then
+  text boxes and placeholders top to bottom and left to right (groups included), then
+  "Speaker notes: …". **Hidden slides are skipped.** Tables, charts and pictures: 9b.
+- **One passage per slide:** the PDF chunker packs ~350 tokens and put the whole 7-slide
+  test deck into one passage (citations read "slides 1, 2, 3, 5, 6, 7"). Presentations
+  are now chunked slide by slide; a slide over 510 tokens is split within the slide.
+- **Labels:** citations read "slide 5" / "slides 5–6" in the UI and the prompt.
+- **Benchmark:** a synthetic deck (`harbour-swim-season-plan-2027.pptx`) with bullets, a
+  hidden draft slide, side-by-side text boxes added right box first, a group of shapes,
+  a fact only in the speaker notes, and a percentage of a total; `sl-01`…`sl-07` → 110
+  items.
+
+### Answers (2026-12-18, qwen3.5:9b, `--only sl-`)
+
+| | one passage for the deck (`9a`) | one passage per slide (`9a-slides`) |
+|---|---|---|
+| Passages | 1 | 6 |
+| Correct outcome | 7/7 | 7/7 |
+| Fact recall | 100% | 100% |
+| Answers citing exactly the right single slide | – (all cite the whole deck) | 6/6 |
+| Hidden-slide salary refused (`sl-05`) | yes | yes |
+| Median total time | 6.9 s | 7.0 s |
+
+Not tested separately: decks exported to PDF (the slide-style MKT-512 lecture PDF already
+behaves like one); a slide that is only a picture has no text until 9b.

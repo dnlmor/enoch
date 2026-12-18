@@ -1,9 +1,18 @@
-export function formatPages(pages: number[]): string {
+/** True for PowerPoint files, whose "pages" are slides. */
+export function isSlides(filename: string | undefined): boolean {
+  return /\.pptx$/i.test(filename ?? '')
+}
+
+/** "p. 4", "pp. 2–3", or for a presentation "slide 4", "slides 2–3". */
+export function formatPages(pages: number[], filename?: string): string {
   if (pages.length === 0) return ''
   const sorted = [...pages].sort((a, b) => a - b)
   const contiguous = sorted.every((p, i) => i === 0 || p === sorted[i - 1] + 1)
-  if (sorted.length === 1) return `p. ${sorted[0]}`
-  return contiguous ? `pp. ${sorted[0]}–${sorted[sorted.length - 1]}` : `pp. ${sorted.join(', ')}`
+  const [one, many] = isSlides(filename) ? ['slide ', 'slides '] : ['p. ', 'pp. ']
+  if (sorted.length === 1) return `${one}${sorted[0]}`
+  return contiguous
+    ? `${many}${sorted[0]}–${sorted[sorted.length - 1]}`
+    : `${many}${sorted.join(', ')}`
 }
 
 export function formatBytes(bytes: number): string {

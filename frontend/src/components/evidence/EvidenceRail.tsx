@@ -105,7 +105,7 @@ function Passage({
       <button
         type="button"
         onClick={onPick}
-        aria-label={`Source ${citation.source_id.slice(1)}: ${citation.filename}, ${formatPages(citation.page_numbers)}`}
+        aria-label={`Source ${citation.source_id.slice(1)}: ${citation.filename}, ${formatPages(citation.page_numbers, citation.filename)}`}
         className="flex w-full min-w-0 items-center gap-2 rounded-t-lg px-3 pt-2.5 text-left text-xs"
       >
         <FileIcon width="13" height="13" className="shrink-0 text-zinc-400" />
@@ -113,7 +113,7 @@ function Passage({
           {shortName(citation.filename, 40)}
         </span>
         <span className="shrink-0 text-zinc-500 tabular-nums">
-          {formatPages(citation.page_numbers)}
+          {formatPages(citation.page_numbers, citation.filename)}
         </span>
       </button>
       <p
