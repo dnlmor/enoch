@@ -537,3 +537,47 @@ short and thinking fixes it).
 unreliably) and `jd-08` (picks the final exam, 35%, over the group project, 40%, in all
 three seeds). Three seeds can show instability, not prove stability. A hosted model for
 V1.5 must run the full benchmark, including these items.
+
+## Milestone 8c: several documents and broad questions (retrieval only)
+
+Daniel's choice: all four kinds of multi-document question (ask across without naming,
+compare, per-document answers, broad "list every…" questions), **without an extra model
+call** (search and the instruction only).
+
+- **Routing** now counts the selected documents. **compare**: two or more selected and
+  wording such as "these documents", "both", "compare", "each document", "in common",
+  "these two documents". **broad**: "list / name / give / show / what are + all / every",
+  "for each", "each of the", "all of the". (Bare "all the" and "every" were too loose:
+  `rs-04`, "if Northwind opens all the cafes…", would have become broad.)
+- **compare**: every selected document gets passages, and they **take turns** by rank (a
+  fair share: one long document filled 4 of 5 slots in `md-03`); up to 2 passages per
+  document, 5 to 10 in all. Instruction: answer document by document, name each, say in
+  one sentence if a document has nothing, keep each part to two or three sentences. A
+  sentence that a document has nothing on it does not mark the answer partial.
+- **broad**: 10 passages; instruction to go through all the sources.
+- Context 4,096 → 8,192 tokens (room for 10 passages; lookups still get 5, same prompt).
+  Compare and broad answers get 1,024 tokens (lookups 512): at 512, `md-03` and `md-04`
+  stopped mid-sentence. Answers stopped at the token limit are now logged and flagged in
+  the eval ("answer cut off at the token limit"), from Ollama's `done_reason`.
+- Benchmark: `md-01`…`md-05` (no document named), `br-01` (one point per NIST
+  trustworthiness characteristic, pages 19–23), `br-02` (every final with its winner);
+  `nw-05` ("List all the marketing campaigns…") relabelled broad → 99 items.
+
+### Answers (2026-12-18, qwen3.5:9b; runs `8c-tokens`, then `8c-brief` for `md-`)
+
+| Item | Result |
+|---|---|
+| `md-01`, `md-02`, `md-05`, `nw-05` | correct |
+| `md-04` (what is each of 3 documents about) | correct, 349 tokens (was cut off at 1,024 before the brevity line) |
+| `md-03` (how do Ragas and NIST approach evaluation) | complete; its Ragas part comes from the paper's introduction (pages 1–2), not the method page with "faithfulness": a vague question retrieves the introduction. Accepted |
+| `br-01` (each trustworthiness characteristic) | **known limit**: the 10 passages are mostly the overview pages, not each characteristic's own section; finding those needs one search per characteristic, i.e. a model call (declined: +10–20 s on ~30 s) |
+| `br-02` (every final) | **known limit**: men's 200 m IM given to Ruiz instead of Menon, where a passage boundary cut the line |
+
+Compare and broad questions take about 22–60 s (median ~30 s), mostly reading prompts of
+~3,000 tokens.
+
+**A systematic weakness of qwen3.5:9b: placings in results lists** ("1. X; 2. Y"). Three
+times so far: `jd-02` (a second place counted as a win), `br-02`, and `md-04` before the
+brevity line ("Owen Pike won the 200 m freestyle", he was second). These three items are
+the test cases for any future model or hardware change, together with `br-01` for a
+possible "deep research" mode with sub-questions.

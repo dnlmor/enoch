@@ -57,7 +57,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3.5:9b"
     ollama_temperature: float = Field(default=0.1, ge=0, le=2)
-    ollama_num_ctx: int = Field(default=4096, ge=1024, le=131072)
+    # 8192 since 8c: room for up to 10 passages (broad and multi-document questions);
+    # a lookup still gets 5, so its prompt is unchanged.
+    ollama_num_ctx: int = Field(default=8192, ge=1024, le=131072)
     ollama_num_predict: int = Field(default=512, ge=32, le=4096)
     ollama_timeout_seconds: float = Field(default=120, gt=0, le=600)
     # qwen3.5 thinks by default: false turns it off (decided 2026-12-17: thinking off

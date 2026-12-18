@@ -40,18 +40,46 @@ EXTRA = [
 ]
 
 
-def _benchmark_cases() -> list[tuple[str, str, str]]:
-    return [(i.id, i.question, i.expected_mode) for i in load_benchmark(BENCHMARK).items]
+def _benchmark_cases() -> list[tuple[str, str, int, str]]:
+    return [
+        (i.id, i.question, len(i.documents), i.expected_mode)
+        for i in load_benchmark(BENCHMARK).items
+    ]
 
 
-@pytest.mark.parametrize(("item_id", "question", "expected"), _benchmark_cases())
-def test_benchmark_questions_are_routed_as_labelled(item_id, question, expected):
-    assert route_question(question) == expected, item_id
+@pytest.mark.parametrize(("item_id", "question", "documents", "expected"), _benchmark_cases())
+def test_benchmark_questions_are_routed_as_labelled(item_id, question, documents, expected):
+    assert route_question(question, documents) == expected, item_id
 
 
 @pytest.mark.parametrize(("question", "expected"), EXTRA)
 def test_extra_questions_are_routed_as_labelled(question, expected):
     assert route_question(question) == expected
+
+
+# Questions about several selected documents as a set (two or more selected), and
+# questions asking for every item. With one document, "compare" words are not a set.
+MULTI = [
+    ("What do these documents say about the Bean Club?", 2, "compare"),
+    ("Compare the two reports on revenue.", 2, "compare"),
+    ("How do both papers define faithfulness?", 2, "compare"),
+    ("What does each document say about pricing?", 3, "compare"),
+    ("What do my files have in common?", 2, "compare"),
+    ("How do these two documents approach evaluation?", 2, "compare"),
+    ("Which of the selected documents mentions Lyon?", 3, "compare"),
+    ("What does the report say about both markets?", 1, "lookup"),
+    ("When is the final exam?", 2, "lookup"),
+    ("List all the risks the board identifies.", 1, "broad"),
+    ("For each characteristic, give one point.", 1, "broad"),
+    ("Name every campaign Northwind ran.", 1, "broad"),
+    ("What are all the stages of the decision process?", 1, "broad"),
+    ("Which club was the most successful in every event?", 1, "judgement"),
+]
+
+
+@pytest.mark.parametrize(("question", "documents", "expected"), MULTI)
+def test_multi_document_and_broad_questions_are_routed(question, documents, expected):
+    assert route_question(question, documents) == expected
 
 
 def test_each_mode_gets_only_its_own_instruction():
@@ -66,4 +94,5 @@ def test_each_mode_gets_only_its_own_instruction():
 def test_benchmark_labels_are_valid():
     raw = json.loads(BENCHMARK.read_text(encoding="utf-8"))
     for entry in raw["items"]:
-        assert entry.get("mode") in (None, "lookup", "judgement", "brainstorm"), entry["id"]
+        modes = (None, "lookup", "judgement", "brainstorm", "compare", "broad")
+        assert entry.get("mode") in modes, entry["id"]

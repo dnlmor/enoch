@@ -54,7 +54,10 @@ def retrieve(
     question: str,
     settings: RetrievalSettings,
     top_k: int | None = None,
+    cover_every_document: bool = False,
 ) -> RetrievalResult:
+    """`cover_every_document` (questions about several documents as a set): each
+    selected document gets its best passage for the question, as a named document does."""
     started = time.perf_counter()
     selected = list(dict.fromkeys(document_ids))  # de-duplicate, keep order
     if not selected:
@@ -95,7 +98,13 @@ def retrieve(
         for h in candidates
         if settings.max_distance is None or h.distance <= settings.max_distance
     ]
-    kept, redundant = remove_redundant(within, k, settings.overlap_threshold)
+    if cover_every_document and len(selected) > 1:
+        # A fair share for each document: they take turns adding their next-best passage
+        # (in rank order) until k, so one long document cannot fill every slot.
+        ordered, redundant = remove_redundant(within, len(within), settings.overlap_threshold)
+        kept = _take_turns(ordered, selected, k)
+    else:
+        kept, redundant = remove_redundant(within, k, settings.overlap_threshold)
     if len(selected) > 1:
 
         def best_in(doc_id: UUID, clause: str) -> ChunkHit | None:
@@ -113,6 +122,8 @@ def retrieve(
         kept = _include_named_documents(
             kept, question, repository.filenames(owner_id, selected), best_in
         )
+        if cover_every_document:
+            kept = _include_every_document(kept, selected, question, best_in)
 
     return RetrievalResult(
         results=[RankedHit(rank=i + 1, hit=h) for i, h in enumerate(kept)],
@@ -192,6 +203,48 @@ def _include_named_documents(
             continue
         removable = [i for i, h in enumerate(result) if counts[h.document_id] > 1]
         if not removable:
+            continue
+        result.pop(removable[-1])
+        result.append(best)
+    return result
+
+
+def _take_turns(ordered: list[ChunkHit], selected: list[UUID], k: int) -> list[ChunkHit]:
+    """Round-robin by document over a ranked list; the documents' order is that of their
+    best passage, so the best passage overall stays first."""
+    queues: dict[UUID, list[ChunkHit]] = {}
+    for hit in ordered:
+        queues.setdefault(hit.document_id, []).append(hit)
+    turn_order = list(queues)  # first appearance = best passage first
+    result: list[ChunkHit] = []
+    while len(result) < k and any(queues.values()):
+        for doc_id in turn_order:
+            if queues[doc_id] and len(result) < k:
+                result.append(queues[doc_id].pop(0))
+    return result
+
+
+def _include_every_document(
+    kept: list[ChunkHit],
+    selected: list[UUID],
+    question: str,
+    best_in: Callable[[UUID, str], ChunkHit | None],
+) -> list[ChunkHit]:
+    """Give each selected document without a passage its best one for the question,
+    replacing the lowest-ranked passage of a document that has more than one."""
+    result = list(kept)
+    for doc_id in selected:
+        if any(h.document_id == doc_id for h in result):
+            continue
+        best = best_in(doc_id, question)
+        if best is None:
+            continue
+        counts: dict[UUID, int] = {}
+        for h in result:
+            counts[h.document_id] = counts.get(h.document_id, 0) + 1
+        removable = [i for i, h in enumerate(result) if counts[h.document_id] > 1]
+        if not removable:
+            result.append(best)  # every document already has just one: make room
             continue
         result.pop(removable[-1])
         result.append(best)

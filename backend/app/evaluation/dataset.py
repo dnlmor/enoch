@@ -23,6 +23,8 @@ ITEM_TYPES = {
     "cross_page",  # evidence spans a page break
     "temporal_trap",  # a similar figure for another year must not be used
     "cross_document",  # needs more than one document
+    "multi_document",  # about several selected documents as a set, none named (8c)
+    "broad",  # asks for every item or an overview; more passages than usual (8c)
     "unanswerable",  # not in the documents: must abstain
     "partial",  # part answerable, part not
     "follow_up",  # a vague question that only makes sense after earlier turns
@@ -70,7 +72,8 @@ class Item:
 
     @property
     def expected_mode(self) -> str:
-        return self.mode or ("judgement" if self.type == "judgement" else "lookup")
+        defaults = {"judgement": "judgement", "multi_document": "compare", "broad": "broad"}
+        return self.mode or defaults.get(self.type, "lookup")
 
 
 @dataclass(frozen=True)

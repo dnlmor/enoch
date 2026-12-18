@@ -34,6 +34,8 @@ class LLMResponse:
     # Time spent reading the prompt (prefill) and writing the answer (decode).
     prompt_eval_ms: float | None = None
     eval_ms: float | None = None
+    # The answer stopped at num_predict ("length" in Ollama's done_reason): it is cut off.
+    truncated: bool = False
 
 
 class ChatModel(Protocol):
@@ -108,6 +110,7 @@ class OllamaClient:
             duration_ms=_ms(body.get("total_duration")),
             prompt_eval_ms=_ms(body.get("prompt_eval_duration")),
             eval_ms=_ms(body.get("eval_duration")),
+            truncated=body.get("done_reason") == "length",
         )
 
     def close(self) -> None:

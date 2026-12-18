@@ -283,3 +283,53 @@ def test_questions_naming_no_document_are_unchanged(repo):
     settings = RetrievalSettings(top_k=3, candidate_multiplier=1)
     result = search(repo, owner, [ragas.id, nist.id], "How is faithfulness measured?", settings)
     assert {r.hit.document_id for r in result.results} == {ragas.id}
+
+
+def test_cover_every_document_gives_each_selected_document_a_passage(repo):
+    # 8c: "What do these documents say about X?" names no document, but each one
+    # should be heard; without the option one document fills the whole top k.
+    owner = uuid4()
+    ragas = ready_document(repo, owner, RAGAS, filename="ragas-2309.15217v2.pdf")
+    nist = ready_document(repo, owner, NIST, filename="nist-ai-rmf-1.0.pdf")
+    settings = RetrievalSettings(top_k=3, candidate_multiplier=1)
+    question = "How is faithfulness measured?"
+    result = retrieve(
+        repository=repo,
+        embedder=EMBEDDER,
+        owner_id=owner,
+        document_ids=[ragas.id, nist.id],
+        question=question,
+        settings=settings,
+        cover_every_document=True,
+    )
+    docs = [r.hit.document_id for r in result.results]
+    assert nist.id in docs and len(docs) == 3
+    assert docs[0] == ragas.id  # the best passage overall stays first
+
+
+def test_cover_every_document_shares_the_passages_fairly(repo):
+    # md-03: with one long and one short document, the long one took 4 of 5 slots.
+    owner = uuid4()
+    long_doc = ready_document(repo, owner, RAGAS, filename="ragas-2309.15217v2.pdf")
+    other = ready_document(
+        repo,
+        owner,
+        [
+            "Faithfulness of answers is measured with tests in the framework.",
+            "The framework measures faithfulness and reliability over time.",
+        ],
+        filename="nist-ai-rmf-1.0.pdf",
+    )
+    settings = RetrievalSettings(top_k=4, candidate_multiplier=4)
+    result = retrieve(
+        repository=repo,
+        embedder=EMBEDDER,
+        owner_id=owner,
+        document_ids=[long_doc.id, other.id],
+        question="How is faithfulness measured?",
+        settings=settings,
+        cover_every_document=True,
+    )
+    docs = [r.hit.document_id for r in result.results]
+    assert docs.count(long_doc.id) == 2 and docs.count(other.id) == 2
+    assert docs[0] == docs[2] and docs[1] == docs[3]  # they take turns

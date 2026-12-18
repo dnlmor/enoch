@@ -68,13 +68,33 @@ class ChatResult:
     standalone_question: str | None = None
     repaired: bool = False  # the model was asked once to fix its arithmetic
     abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
-    mode: str = "lookup"  # how the question was routed: lookup, judgement or brainstorm
+    mode: str = "lookup"  # how the question was routed (lookup, judgement, brainstorm, ...)
+    truncated: bool = False  # the model's answer stopped at the token limit
     # Judgement questions (two steps): checked facts given to the judge, None when the
     # single-step prompt was used; rows dropped because their passage did not support them.
     judgement_facts: int | None = None
     judgement_facts_dropped: int = 0
     judgement_table: str | None = None  # the checked facts as given to the judge
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
+
+
+# Passages for a question about every item ("list all the ...") and the most for a
+# question about several documents (two per document).
+BROAD_TOP_K = 10
+# Answer tokens for compare and broad questions (lookups keep the configured 512).
+LONG_ANSWER_TOKENS = 1024
+
+
+def retrieval_plan(
+    question: str, document_count: int, settings: RetrievalSettings
+) -> tuple[str, int | None, bool]:
+    """(route, top_k or None for the default, cover every selected document)."""
+    mode = route_question(question, document_count)
+    if mode == "compare":
+        return mode, min(BROAD_TOP_K, max(settings.top_k, 2 * document_count)), True
+    if mode == "broad":
+        return mode, max(settings.top_k, BROAD_TOP_K), False
+    return mode, None, False
 
 
 def context_budget(options: GenerationOptions, question_tokens: int) -> int:
@@ -117,6 +137,14 @@ def answer_question(
     elif history:
         search_query = context_search_query(history, question)
         history_text = render_history(history)
+    # Each kind of question gets its own short instruction next to the question (plain
+    # lookups get none) and, for questions about several documents or every item, more
+    # passages.
+    mode, top_k, cover = retrieval_plan(prompt_question, len(set(document_ids)), retrieval_settings)
+    if mode in ("compare", "broad"):
+        # Document-by-document and every-item answers are longer: at 512 tokens the last
+        # document was cut off (8c, md-03/md-04).
+        options = replace(options, num_predict=max(options.num_predict, LONG_ANSWER_TOKENS))
     retrieval = retrieve(
         repository=repository,
         embedder=embedder,
@@ -124,6 +152,8 @@ def answer_question(
         document_ids=document_ids,
         question=search_query,
         settings=retrieval_settings,
+        top_k=top_k,
+        cover_every_document=cover,
     )
     t_retrieved = time.perf_counter()
     hits = [r.hit for r in retrieval.results]
@@ -133,9 +163,6 @@ def answer_question(
     extra = copies * embedder.count_tokens(prompt_question)
     if history_text:
         extra += embedder.count_tokens(history_text)
-    # Each kind of question gets its own short instruction next to the question; plain
-    # lookups get none, so their prompt is the one behind the earlier benchmark results.
-    mode = route_question(prompt_question)
     hint = mode_hint(mode)
     if hint:
         extra += embedder.count_tokens(hint)
@@ -160,9 +187,11 @@ def answer_question(
         repaired=False,
         detail=None,
         dropped_sentences=0,
+        truncated=False,
     ):
         done = time.perf_counter()
         return ChatResult(
+            truncated=truncated,
             mode=mode,
             judgement_facts=judgement_facts,
             judgement_facts_dropped=judgement_dropped,
@@ -280,11 +309,17 @@ def answer_question(
     if validated.dropped_reasoning:
         logger.info("Uncited reasoning section removed from the answer")
 
+    if response.truncated:
+        logger.warning(
+            "Answer stopped at the %d-token limit (mode %s): it may be cut off",
+            options.num_predict,
+            mode,
+        )
     partial = validated.partial
-    if mode in ("brainstorm", "judgement") and partial and not validated.abstained:
-        # Ideas built on cited facts, or a verdict by a named measure, answer the question
-        # even when the model notes data it would like to have (costs, other measures);
-        # the note is kept, not shown as a gap.
+    if mode in ("brainstorm", "judgement", "compare") and partial and not validated.abstained:
+        # Ideas built on cited facts, a verdict by a named measure, or a document-by-
+        # document answer ("the results report says nothing about it") answer the
+        # question even with a note about what is missing; the note is kept.
         logger.info("%s answer: 'not covered' note kept but not marked partial", mode)
         partial = False
 
@@ -298,6 +333,7 @@ def answer_question(
         partial=partial,
         not_covered=validated.not_covered,
         repaired=repaired,
+        truncated=response.truncated,
         detail=validated.detail,
         dropped_sentences=validated.dropped_sentences,
         llm_timings={

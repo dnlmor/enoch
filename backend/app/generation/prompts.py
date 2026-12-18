@@ -109,18 +109,59 @@ _BRAINSTORM = re.compile(
     re.IGNORECASE,
 )
 
-QuestionMode = Literal["lookup", "judgement", "brainstorm"]
+# Several selected documents, and a question about them as a set (Milestone 8c).
+COMPARE_HINT = (
+    "This question is about several documents. Answer document by document: for each "
+    "document in the sources, name it by its file name and say what it states on the "
+    "question, citing it. If a document has nothing on the question, say so in one short "
+    "sentence. Keep each document's part to two or three sentences unless the question "
+    "asks for detail. If the question asks for a comparison, end with how they agree or "
+    "differ."
+)
 
-MODE_HINTS: dict[str, str] = {"judgement": JUDGEMENT_HINT, "brainstorm": BRAINSTORM_HINT}
+# A question asking for every item or an overview (Milestone 8c).
+BROAD_HINT = (
+    "This question asks for every item or an overview. Go through all the sources and "
+    "include each relevant item, citing each one; do not stop after the first few."
+)
+
+_COMPARE = re.compile(
+    r"\b(?:compare[sd]?|comparing|comparison|differ(?:s|ent|ence|ences)?|similar(?:ity|ities)?|"
+    r"in\s+common|both|each\s+(?:selected\s+)?(?:document|file|source)s?|"
+    r"(?:these|those|my|the\s+selected|all\s+(?:the\s+|my\s+|selected\s+)?)\s*"
+    r"(?:(?:two|three|four|\d+)\s+)?(?:documents|files|sources)|across\s+(?:the\s+|these\s+|my\s+)?(?:documents|files)|"
+    r"between\s+the\s+(?:two|documents|files))\b",
+    re.IGNORECASE,
+)
+
+_BROAD = re.compile(
+    r"\b(?:list|name|give|show|what\s+are)\s+(?:me\s+)?(?:all|every)\b"
+    r"|\bfor\s+each\b|\beach\s+of\s+the\b|\ball\s+of\s+the\b",
+    re.IGNORECASE,
+)
+
+QuestionMode = Literal["lookup", "judgement", "brainstorm", "compare", "broad"]
+
+MODE_HINTS: dict[str, str] = {
+    "judgement": JUDGEMENT_HINT,
+    "brainstorm": BRAINSTORM_HINT,
+    "compare": COMPARE_HINT,
+    "broad": BROAD_HINT,
+}
 
 
-def route_question(question: str) -> QuestionMode:
-    """Which prompt a question gets. Keyword patterns only (fast, testable); a question
-    asking for ideas wins over a judgement word ("suggest the best ways")."""
+def route_question(question: str, documents: int = 1) -> QuestionMode:
+    """Which prompt (and retrieval) a question gets. Keyword patterns only (fast,
+    testable). Ideas win over a judgement word ("suggest the best ways"); a question
+    about several selected documents as a set is "compare" (two or more selected)."""
     if _BRAINSTORM.search(question):
         return "brainstorm"
     if is_judgement_question(question):
         return "judgement"
+    if documents >= 2 and _COMPARE.search(question):
+        return "compare"
+    if _BROAD.search(question):
+        return "broad"
     return "lookup"
 
 
@@ -183,7 +224,11 @@ def build_messages(
 ) -> list[dict[str, str]]:
     """`history` is the rendered earlier conversation (context only, never a source)."""
     rendered = "\n\n".join(render_source(s) for s in sources)
-    extra = mode_hint(route_question(question) if mode is None else mode)
+    extra = mode_hint(
+        route_question(question, len({s.hit.document_id for s in sources}))
+        if mode is None
+        else mode
+    )
     hint = f"{extra}\n" if extra else ""
     if question_first:
         # The question comes first so the sources are read with it in mind, and

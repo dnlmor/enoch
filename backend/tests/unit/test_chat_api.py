@@ -348,3 +348,22 @@ def test_judgement_question_takes_one_step_by_default(ctx):
     body = ask(client, "Who is the fastest swimmer?", [doc]).json()
     assert body["abstained"] is False and len(llm.calls) == 1
     assert "judgement_extract" not in body["timings_ms"]
+
+
+def test_compare_question_gets_a_longer_answer_budget(ctx):
+    # 8c: document-by-document answers were cut off at 512 tokens.
+    client, _, llm = ctx
+    first = upload(client, PAGES)
+    second = upload(client, MEET_PAGES)
+    seen = []
+    original = llm.chat
+
+    def capture(messages, options):
+        seen.append(options.num_predict)
+        return original(messages, options)
+
+    llm.chat = capture
+    llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+    ask(client, "What do these documents say about sunlight?", [first, second])
+    ask(client, "How do plants use sunlight?", [first])
+    assert seen == [1024, 512]

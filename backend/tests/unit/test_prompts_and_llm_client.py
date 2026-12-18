@@ -189,3 +189,15 @@ def test_repair_request_has_no_placeholder_to_copy():
 
     note = repair_request("the number 28.5 is not in the sources")
     assert "..." not in note and "{{" not in note
+
+
+def test_an_answer_stopped_at_the_token_limit_is_marked_truncated():
+    import httpx2
+
+    from app.generation.llm_client import GenerationOptions, OllamaClient
+
+    def handler(request):
+        return httpx2.Response(200, json={"message": {"content": "cut"}, "done_reason": "length"})
+
+    client = OllamaClient("http://ollama", "m", transport=httpx2.MockTransport(handler))
+    assert client.chat([], GenerationOptions()).truncated is True

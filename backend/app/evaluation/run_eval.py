@@ -52,7 +52,7 @@ from app.generation.prompts import REASONING_HEADING
 from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.ingestion.validation import validate_pdf
 from app.retrieval.retriever import retrieve
-from app.services.chat_service import answer_question
+from app.services.chat_service import answer_question, retrieval_plan
 from app.services.ingestion_service import process_document
 from app.storage.base import new_storage_key
 
@@ -124,6 +124,7 @@ class ItemResult:
     abstention_detail: str | None = None  # what failed a check, e.g. which number
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
     mode: str | None = None  # how the router classified the question
+    truncated: bool = False  # the answer stopped at the token limit
     judgement_facts: int | None = None  # checked facts given to the judge (two steps)
     judgement_facts_dropped: int = 0
     judgement_table: str | None = None
@@ -408,6 +409,7 @@ def _run_item(
         result.strict_recall_curve = [
             evidence_recall(ranked[:k], strict) for k in range(1, RETRIEVAL_DEPTH + 1)
         ]
+        _mode, plan_k, cover = retrieval_plan(item.question, len(selected), settings.retrieval)
         given = retrieve(
             repository=repository,
             embedder=embedder,
@@ -415,6 +417,8 @@ def _run_item(
             document_ids=selected,
             question=search_query,
             settings=settings.retrieval,
+            top_k=plan_k,
+            cover_every_document=cover,
         )
         result.prompt_recall = evidence_recall(
             [
@@ -462,6 +466,7 @@ def _run_item(
         )
     result.not_covered = chat.not_covered
     result.mode = chat.mode
+    result.truncated = chat.truncated
     result.judgement_facts = chat.judgement_facts
     result.judgement_facts_dropped = chat.judgement_facts_dropped
     result.judgement_table = chat.judgement_table
@@ -698,6 +703,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         or r.forbidden_found
         or r.dropped_sentences
         or (r.mode is not None and r.mode != r.expected_mode)
+        or r.truncated
         or r.error
     ]
     if misses:
@@ -722,6 +728,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                     f"judgement facts: {r.judgement_facts or 0} kept, "
                     f"{r.judgement_facts_dropped} dropped"
                 )
+            if r.truncated:
+                problems.append("answer cut off at the token limit")
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

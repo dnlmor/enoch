@@ -930,6 +930,7 @@
         "northwind"
       ],
       "type": "cross_page",
+      "mode": "broad",
       "expect": "answer",
       "evidence": [
         {
@@ -2467,6 +2468,284 @@
       "evidence": [],
       "facts": [],
       "notes": "Trap: no students or student results are named; the lecturer (Dr. Helena Marsh) is not a student.",
+      "status": "draft"
+    },
+    {
+      "id": "md-01",
+      "question": "What do these documents say about the Bean Club?",
+      "documents": [
+        "northwind",
+        "lecture"
+      ],
+      "type": "multi_document",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            3
+          ]
+        },
+        {
+          "document": "lecture",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "214,000",
+          "214000",
+          "214 000"
+        ],
+        [
+          "dissonance"
+        ]
+      ],
+      "notes": "No document named. The report gives membership (214,000 active members); the slides discuss how the Bean Club reduces post-purchase cognitive dissonance.",
+      "status": "draft"
+    },
+    {
+      "id": "md-02",
+      "question": "Compare what the two documents say about the Student Pass.",
+      "documents": [
+        "northwind",
+        "lecture"
+      ],
+      "type": "multi_document",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            4
+          ]
+        },
+        {
+          "document": "lecture",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "20"
+        ],
+        [
+          "positioning statement"
+        ]
+      ],
+      "notes": "Report: 20 percent discount; slides: group task to write a positioning statement for it.",
+      "status": "draft"
+    },
+    {
+      "id": "md-03",
+      "question": "How do these two documents approach evaluating AI systems?",
+      "documents": [
+        "ragas",
+        "nist"
+      ],
+      "type": "multi_document",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "ragas",
+          "pages": [
+            3
+          ]
+        },
+        {
+          "document": "nist",
+          "pages": [
+            8,
+            25
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "faithfulness",
+          "answer relevance",
+          "context relevance"
+        ],
+        [
+          "measure"
+        ]
+      ],
+      "notes": "Open question across both. Ragas: faithfulness, answer and context relevance; NIST: the MEASURE function (and TEVV). The NIST fact is loose ('measure' is a common word).",
+      "status": "draft"
+    },
+    {
+      "id": "md-04",
+      "question": "What is each selected document about?",
+      "documents": [
+        "northwind",
+        "lecture",
+        "swimmeet"
+      ],
+      "type": "multi_document",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "document": "lecture",
+          "pages": [
+            1
+          ]
+        },
+        {
+          "document": "swimmeet",
+          "pages": [
+            1
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "coffee"
+        ],
+        [
+          "consumer",
+          "decide",
+          "decision"
+        ],
+        [
+          "swim",
+          "meet",
+          "pool"
+        ]
+      ],
+      "notes": "One sentence per document: a coffee roaster's annual report, a consumer-behaviour lecture, a swim meet's results.",
+      "status": "draft"
+    },
+    {
+      "id": "md-05",
+      "question": "Which of these documents mention Lyon, and what do they say about it?",
+      "documents": [
+        "northwind",
+        "swimmeet"
+      ],
+      "type": "multi_document",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "northwind",
+          "pages": [
+            1
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "founded",
+          "2014",
+          "Cup Return"
+        ]
+      ],
+      "notes": "Only the coffee report mentions Lyon (founded there in 2014; Cup Return launched there). Saying the swim results do not mention it is correct, not a gap.",
+      "status": "draft"
+    },
+    {
+      "id": "br-01",
+      "question": "For each characteristic of trustworthy AI in the framework, give one point the framework makes about it.",
+      "documents": [
+        "nist"
+      ],
+      "type": "broad",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            19,
+            20,
+            21,
+            22,
+            23
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "accuracy",
+          "robustness",
+          "robust"
+        ],
+        [
+          "simulation",
+          "monitoring",
+          "shut down",
+          "human intervention"
+        ],
+        [
+          "adversarial",
+          "data poisoning",
+          "withstand",
+          "exfiltration"
+        ],
+        [
+          "anonymity",
+          "autonomy",
+          "dignity"
+        ],
+        [
+          "systemic",
+          "computational",
+          "human-cognitive",
+          "demographic"
+        ]
+      ],
+      "notes": "Seven characteristics, discussed one by one on pages 19-23: more passages than the default 5. Facts sample five of them (valid/reliable, safe, secure/resilient, privacy, fair).",
+      "status": "draft"
+    },
+    {
+      "id": "br-02",
+      "question": "List every final at the meet with its winner.",
+      "documents": [
+        "swimmeet"
+      ],
+      "type": "broad",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "swimmeet",
+          "pages": [
+            2,
+            3
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Varga"
+        ],
+        [
+          "Pike"
+        ],
+        [
+          "Brekke"
+        ],
+        [
+          "Menon"
+        ],
+        [
+          "Ruiz"
+        ],
+        [
+          "Lindgren"
+        ],
+        [
+          "Sato"
+        ]
+      ],
+      "notes": "Ten finals (five men's, five women's); seven different winners. Completeness of a long list.",
       "status": "draft"
     }
   ]
