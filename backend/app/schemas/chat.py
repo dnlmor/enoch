@@ -12,6 +12,8 @@ class ChatRequest(BaseModel):
     document_ids: list[UUID]
     # Continue an existing conversation; omit to start a new one.
     conversation_id: UUID | None = None
+    # Add a "Beyond your documents" section from the model's general knowledge (8d).
+    general_knowledge: bool = False
 
     @field_validator("question")
     @classmethod
@@ -58,6 +60,8 @@ class ChatResponse(BaseModel):
     message_id: UUID | None = None
     # How Enoch understood a follow-up question (rewrite mode), when it was rewritten.
     standalone_question: str | None = None
+    # The model's general knowledge, unchecked against the documents; null unless asked.
+    beyond_documents: str | None = None
 
     @classmethod
     def from_result(
@@ -67,6 +71,7 @@ class ChatResponse(BaseModel):
             conversation_id=conversation_id,
             message_id=message_id,
             standalone_question=r.standalone_question,
+            beyond_documents=r.beyond_documents,
             answer=r.answer,
             abstained=r.abstained,
             abstention_reason=r.abstention_reason,

@@ -51,13 +51,15 @@ export interface ChatResponse {
   message_id: string | null
   /** How a follow-up was understood (rewritten as a standalone question), if it was. */
   standalone_question: string | null
+  /** The model's general knowledge, not checked against the documents; null unless asked. */
+  beyond_documents: string | null
 }
 
 /** The parts of an answer the chat shows; saved messages carry only these. */
 export type AnswerView = Pick<
   ChatResponse,
   'answer' | 'abstained' | 'abstention_reason' | 'partial' | 'not_covered' | 'citations'
-> & { standalone_question?: string | null }
+> & { standalone_question?: string | null; beyond_documents?: string | null }
 
 export interface ConversationSummary {
   id: string
@@ -80,6 +82,7 @@ export interface StoredMessage {
   citations: Citation[]
   document_ids: string[]
   created_at: string
+  beyond_documents?: string | null
 }
 
 export interface ConversationDetail extends ConversationSummary {
@@ -96,7 +99,7 @@ export interface DocumentSummary {
   passages_total: number
 }
 
-export type ChatStage = 'retrieving' | 'generating' | 'validating'
+export type ChatStage = 'retrieving' | 'generating' | 'validating' | 'general_knowledge'
 
 export interface ApiErrorBody {
   code: string

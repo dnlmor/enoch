@@ -78,4 +78,5 @@ export const ANSWER = {
   conversation_id: null,
   message_id: null,
   standalone_question: null,
+  beyond_documents: null,
 }

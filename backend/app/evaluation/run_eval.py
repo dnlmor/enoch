@@ -125,6 +125,9 @@ class ItemResult:
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
     mode: str | None = None  # how the router classified the question
     truncated: bool = False  # the answer stopped at the token limit
+    general_knowledge: bool = False  # the "Beyond your documents" section was asked for
+    beyond_documents: str | None = None
+    beyond_markers_removed: int = 0
     judgement_facts: int | None = None  # checked facts given to the judge (two steps)
     judgement_facts_dropped: int = 0
     judgement_table: str | None = None
@@ -445,6 +448,7 @@ def _run_item(
             options=options,
             history=history,
             followup="context" if followup == "none" else followup,
+            general_knowledge=item.general_knowledge,
         )
     except Exception as exc:  # a failed item must not stop the whole run
         result.error = f"{type(exc).__name__}: {exc}"
@@ -467,6 +471,9 @@ def _run_item(
     result.not_covered = chat.not_covered
     result.mode = chat.mode
     result.truncated = chat.truncated
+    result.general_knowledge = item.general_knowledge
+    result.beyond_documents = chat.beyond_documents
+    result.beyond_markers_removed = chat.beyond_documents_markers_removed
     result.judgement_facts = chat.judgement_facts
     result.judgement_facts_dropped = chat.judgement_facts_dropped
     result.judgement_table = chat.judgement_table
@@ -541,6 +548,11 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                     [r for r in generated if not r.error], lambda r: bool(r.forbidden_found)
                 ),
                 "retry_rate": _rate([r for r in generated if not r.error], lambda r: r.repaired),
+                "beyond_given": _rate(
+                    [r for r in generated if r.general_knowledge and not r.error],
+                    lambda r: bool(r.beyond_documents),
+                ),
+                "beyond_markers_removed": sum(r.beyond_markers_removed for r in generated),
                 "routing_accuracy": _rate(
                     [r for r in generated if r.mode is not None],
                     lambda r: r.mode == r.expected_mode,
@@ -551,6 +563,7 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
         for key in (
             "retrieval",
             "judgement_extract",
+            "general_knowledge",
             "generation",
             "llm_prompt_eval",
             "llm_decode",
@@ -636,10 +649,12 @@ PCT_KEYS = [
     ("forbidden_fact_rate", "Answers using a forbidden fact"),
     ("retry_rate", "Answers retried after a failed arithmetic check"),
     ("routing_accuracy", "Questions routed to the expected mode"),
+    ("beyond_given", "'Beyond your documents' given, when asked"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
     ("judgement_extract_ms", "Judgement step A: listing facts"),
+    ("general_knowledge_ms", "'Beyond your documents' call"),
     ("llm_prompt_eval_ms", "Model reading the prompt"),
     ("llm_decode_ms", "Model writing the answer"),
     ("total_ms", "Total"),
@@ -735,6 +750,13 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             if r.error:
                 problems.append(r.error)
             lines.append(f"- **{r.id}** ({r.type}): {'; '.join(problems)}")
+    asked = [r for r in results if r.general_knowledge]
+    if asked:
+        # Not scored automatically: the section is the model's own, unchecked knowledge.
+        lines += ["", "## 'Beyond your documents' (read by hand)", ""]
+        for r in asked:
+            text = " ".join((r.beyond_documents or "(none)").split())
+            lines.append(f"- **{r.id}**: {text[:400]}")
     return "\n".join(lines) + "\n"
 
 

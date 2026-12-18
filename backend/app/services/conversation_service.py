@@ -84,6 +84,7 @@ def save_turn(
             not_covered=result.not_covered,
             citations=citation_snapshot(result),
             document_ids=document_ids,
+            beyond_documents=result.beyond_documents,
         ),
     )
     return conversation, message.id

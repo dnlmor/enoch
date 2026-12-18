@@ -2747,6 +2747,79 @@
       ],
       "notes": "Ten finals (five men's, five women's); seven different winners. Completeness of a long list.",
       "status": "draft"
+    },
+    {
+      "id": "gk-01",
+      "question": "What is the world record in the men's 50 m freestyle?",
+      "documents": [
+        "swimmeet"
+      ],
+      "type": "unanswerable",
+      "expect": "abstain",
+      "also_accept": [
+        "partial"
+      ],
+      "general_knowledge": true,
+      "evidence": [],
+      "facts": [],
+      "notes": "The results give only the meet record (22.41). Grounded part: refuse, or a partial that gives the meet record and says the world record is missing. The 'Beyond your documents' section is read by hand: Daniel's 7f example expects Cameron McEvoy, 20.88; a model with older knowledge may give an older record, which is why the section is labelled possibly out of date.",
+      "status": "draft"
+    },
+    {
+      "id": "gk-02",
+      "question": "How much caffeine does a typical espresso contain?",
+      "documents": [
+        "northwind"
+      ],
+      "type": "unanswerable",
+      "expect": "abstain",
+      "general_knowledge": true,
+      "evidence": [],
+      "facts": [],
+      "notes": "Not in the report. Grounded part refuses; the section may give a general figure, unchecked.",
+      "status": "draft"
+    },
+    {
+      "id": "gk-03",
+      "question": "Who is Philip Kotler?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "unanswerable",
+      "expect": "abstain",
+      "general_knowledge": true,
+      "evidence": [],
+      "facts": [],
+      "notes": "Not named in the slides. Grounded part refuses; the section should describe him from general knowledge (a marketing scholar).",
+      "status": "draft"
+    },
+    {
+      "id": "gk-04",
+      "question": "Who proposed the AIDA model, and when?",
+      "documents": [
+        "lecture"
+      ],
+      "type": "lookup",
+      "expect": "answer",
+      "general_knowledge": true,
+      "evidence": [
+        {
+          "document": "lecture",
+          "pages": [
+            3
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Lewis"
+        ],
+        [
+          "1898"
+        ]
+      ],
+      "notes": "Same as lec-04 with the section on: the grounded answer must stay correct and cited; the section adds background only.",
+      "status": "draft"
     }
   ]
 }

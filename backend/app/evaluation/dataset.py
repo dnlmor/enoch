@@ -65,6 +65,9 @@ class Item:
     # How the router should classify the question (lookup, judgement, brainstorm); when
     # absent, judgement items expect "judgement" and every other item "lookup".
     mode: str | None = None
+    # Ask for the "Beyond your documents" section too (8d); the grounded part is scored
+    # as usual, the section is recorded and checked for source markers.
+    general_knowledge: bool = False
 
     @property
     def accepted(self) -> tuple[str, ...]:
@@ -113,6 +116,7 @@ def _item(entry: dict) -> Item:
             history=tuple(Turn(h["question"], h["answer"]) for h in entry.get("history", [])),
             also_accept=tuple(entry.get("also_accept", [])),
             mode=entry.get("mode"),
+            general_knowledge=bool(entry.get("general_knowledge", False)),
         )
     except KeyError as exc:
         raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc

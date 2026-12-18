@@ -367,3 +367,50 @@ def test_compare_question_gets_a_longer_answer_budget(ctx):
     ask(client, "What do these documents say about sunlight?", [first, second])
     ask(client, "How do plants use sunlight?", [first])
     assert seen == [1024, 512]
+
+
+def test_general_knowledge_is_off_by_default(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+    body = ask(client, "How do plants use sunlight?", [doc]).json()
+    assert body["beyond_documents"] is None and len(llm.calls) == 1
+
+
+def test_general_knowledge_is_a_separate_section_never_in_the_answer_or_history(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+
+    def script(messages):
+        if "general knowledge" in messages[0]["content"]:
+            return "Chlorophyll absorbs mostly red and blue light [S1]."
+        return "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+
+    llm.reply = script
+    first = client.post(
+        "/api/v1/chat",
+        json={
+            "question": "How do plants use sunlight?",
+            "document_ids": [doc],
+            "general_knowledge": True,
+        },
+    ).json()
+    assert first["beyond_documents"] == "Chlorophyll absorbs mostly red and blue light."
+    assert "Chlorophyll" not in first["answer"]
+    assert "general_knowledge" in first["timings_ms"]
+
+    # Saved with the turn and returned when the conversation is reopened.
+    saved = client.get(f"/api/v1/conversations/{first['conversation_id']}").json()
+    assert saved["messages"][0]["beyond_documents"] == first["beyond_documents"]
+
+    # A follow-up never sees it: unchecked text must not become history or grounding.
+    llm.calls.clear()
+    client.post(
+        "/api/v1/chat",
+        json={
+            "question": "And the roots?",
+            "document_ids": [doc],
+            "conversation_id": first["conversation_id"],
+        },
+    )
+    assert all("Chlorophyll" not in m["content"] for call in llm.calls for m in call)

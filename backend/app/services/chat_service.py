@@ -15,6 +15,11 @@ from app.generation.followup import (
     render_history,
     rewrite_question,
 )
+from app.generation.general_knowledge import (
+    GENERAL_NUM_PREDICT,
+    build_general_messages,
+    clean_general,
+)
 from app.generation.judgement import (
     EXTRACT_NUM_PREDICT,
     EXTRACT_SCHEMA,
@@ -23,7 +28,7 @@ from app.generation.judgement import (
     parse_facts,
     render_facts,
 )
-from app.generation.llm_client import ChatModel, GenerationOptions
+from app.generation.llm_client import ChatModel, GenerationOptions, LLMUnavailableError
 from app.generation.prompts import (
     ABSTENTION_MESSAGE,
     Source,
@@ -45,7 +50,7 @@ PROMPT_OVERHEAD_TOKENS = 850
 TOKENIZER_SAFETY_FACTOR = 1.25
 
 
-Stage = Literal["retrieving", "generating", "validating"]
+Stage = Literal["retrieving", "generating", "validating", "general_knowledge"]
 FollowupMode = Literal["rewrite", "context"]
 StageCallback = Callable[[Stage], None]
 
@@ -70,6 +75,11 @@ class ChatResult:
     abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
     mode: str = "lookup"  # how the question was routed (lookup, judgement, brainstorm, ...)
     truncated: bool = False  # the model's answer stopped at the token limit
+    # "Beyond your documents" (8d): the model's general knowledge, unchecked against the
+    # documents; None unless requested. Kept apart from `answer`, never cited.
+    beyond_documents: str | None = None
+    beyond_documents_requested: bool = False
+    beyond_documents_markers_removed: int = 0
     # Judgement questions (two steps): checked facts given to the judge, None when the
     # single-step prompt was used; rows dropped because their passage did not support them.
     judgement_facts: int | None = None
@@ -103,6 +113,53 @@ def context_budget(options: GenerationOptions, question_tokens: int) -> int:
 
 
 def answer_question(
+    *,
+    general_knowledge: bool = False,
+    **kwargs,
+) -> ChatResult:
+    """The grounded, cited answer; with `general_knowledge`, also the "Beyond your
+    documents" section from one separate model call (Milestone 8d). The grounded answer
+    is produced exactly as without it; the section never enters it or the history."""
+    result = _grounded_answer(**kwargs)
+    if not general_knowledge:
+        return result
+    notify = kwargs.get("on_stage") or (lambda _stage: None)
+    notify("general_knowledge")
+    llm: ChatModel = kwargs["llm"]
+    options: GenerationOptions = kwargs["options"]
+    history = kwargs.get("history") or ()
+    started = time.perf_counter()
+    try:
+        response = llm.chat(
+            build_general_messages(
+                result.standalone_question or kwargs["question"],
+                result.answer,
+                result.abstained,
+                earlier_question=history[-1].question if history else None,
+            ),
+            replace(options, num_predict=GENERAL_NUM_PREDICT, response_format=None),
+        )
+    except LLMUnavailableError:
+        logger.warning("General-knowledge section skipped: the model is unavailable")
+        return replace(result, beyond_documents_requested=True)
+    text, markers = clean_general(response.text)
+    if markers:
+        logger.info("Removed %d source marker(s) from the general-knowledge section", markers)
+    elapsed = (time.perf_counter() - started) * 1000
+    return replace(
+        result,
+        beyond_documents=text,
+        beyond_documents_requested=True,
+        beyond_documents_markers_removed=markers,
+        timings_ms={
+            **result.timings_ms,
+            "general_knowledge": elapsed,
+            "total": result.timings_ms.get("total", 0) + elapsed,
+        },
+    )
+
+
+def _grounded_answer(
     *,
     repository: DocumentRepository,
     embedder: Embedder,

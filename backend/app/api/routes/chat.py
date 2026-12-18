@@ -45,6 +45,7 @@ def _run(body, owner_id, repository, conversations, embedder, llm, settings, on_
             on_stage=on_stage,
             history=history,
             followup=settings.followup_mode,
+            general_knowledge=body.general_knowledge,
         )
     except LLMUnavailableError as exc:
         metrics.count("chat.llm_unavailable")
@@ -119,7 +120,9 @@ def chat_with_stages(
         {"type": "error", "status": 503, "error": {"code": ..., "message": ...}}
 
     Stage events are sent when each stage really begins. The answer text is
-    only sent after citation validation: nothing unverified is ever shown.
+    only sent after citation validation. The only unverified text is the optional
+    "Beyond your documents" section (`beyond_documents`, stage "general_knowledge"),
+    sent apart from the answer and labelled as unchecked in the UI.
     """
     events: queue.Queue[dict | None] = queue.Queue()
 

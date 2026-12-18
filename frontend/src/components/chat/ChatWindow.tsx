@@ -46,6 +46,8 @@ export function ChatWindow({
   const queryClient = useQueryClient()
   const [turns, setTurns] = useState<Turn[]>([])
   const [activeId, setActiveId] = useState<string | null>(conversationId)
+  // Off by default: answers come only from the documents unless the user asks.
+  const [generalKnowledge, setGeneralKnowledge] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [prefill, setPrefill] = useState<{ text: string; nonce: number }>()
@@ -90,10 +92,16 @@ export function ChatWindow({
   // The conversation a new turn belongs to; updated as soon as the first answer is saved.
   const conversationRef = useRef<string | null>(openedId)
 
-  async function run(id: string, question: string, documentIds: string[]) {
+  async function run(
+    id: string,
+    question: string,
+    documentIds: string[],
+    withGeneralKnowledge: boolean,
+  ) {
     try {
       const response = await askQuestion(question, documentIds, (stage) => update(id, { stage }), {
         conversationId: conversationRef.current,
+        generalKnowledge: withGeneralKnowledge,
       })
       update(id, { response })
       if (response.conversation_id && conversationRef.current === null) {
@@ -109,13 +117,16 @@ export function ChatWindow({
 
   function ask(question: string) {
     const id = crypto.randomUUID()
-    setTurns((all) => [...all, { id, question, startedAt: Date.now(), stage: null }])
-    void run(id, question, selectedIds)
+    setTurns((all) => [
+      ...all,
+      { id, question, startedAt: Date.now(), stage: null, generalKnowledge },
+    ])
+    void run(id, question, selectedIds, generalKnowledge)
   }
 
   function retry(turn: Turn) {
     update(turn.id, { error: undefined, response: undefined, stage: null, startedAt: Date.now() })
-    void run(turn.id, turn.question, selectedIds)
+    void run(turn.id, turn.question, selectedIds, turn.generalKnowledge ?? false)
   }
 
   const disabledReason = !hasReadyDocuments
@@ -196,6 +207,8 @@ export function ChatWindow({
         disabledReason={disabledReason}
         documentCount={selectedIds.length}
         placeholderOverride={activeId !== null && turns.length > 0 ? 'Ask a follow-up…' : undefined}
+        generalKnowledge={generalKnowledge}
+        onGeneralKnowledgeChange={setGeneralKnowledge}
         onSubmit={ask}
       />
     </div>

@@ -366,6 +366,7 @@ class InMemoryConversationRepository:
             citations=message.citations,
             document_ids=message.document_ids,
             created_at=datetime.now(UTC),
+            beyond_documents=message.beyond_documents,
         )
         self.messages_by_conv[conversation_id].append(stored)
         self.conversations[conversation_id] = replace(conv, updated_at=datetime.now(UTC))

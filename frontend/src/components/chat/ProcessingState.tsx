@@ -8,26 +8,34 @@ const STEPS: { stage: ChatStage; label: string }[] = [
   { stage: 'validating', label: 'Checking citations' },
 ]
 
+const GENERAL_STEP: { stage: ChatStage; label: string } = {
+  stage: 'general_knowledge',
+  label: 'Adding general knowledge',
+}
+
 /** Progress driven by real backend stage events, plus elapsed time. */
 export function ProcessingState({
   stage,
   startedAt,
+  withGeneralKnowledge = false,
 }: {
   stage: ChatStage | null
   startedAt: number
+  withGeneralKnowledge?: boolean
 }) {
+  const steps = withGeneralKnowledge ? [...STEPS, GENERAL_STEP] : STEPS
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(timer)
   }, [])
-  const current = stage ? STEPS.findIndex((s) => s.stage === stage) : -1
+  const current = stage ? steps.findIndex((s) => s.stage === stage) : -1
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000))
 
   return (
     <div role="status" aria-live="polite" className="text-[13px]">
       <ol className="space-y-1.5">
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const state = i < current ? 'done' : i === current ? 'active' : 'todo'
           return (
             <li

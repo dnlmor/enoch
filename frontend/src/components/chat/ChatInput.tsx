@@ -11,6 +11,9 @@ interface ChatInputProps {
   placeholderOverride?: string
   /** Text to place in the box (e.g. from "Ask about this"); a new nonce re-applies it. */
   prefill?: { text: string; nonce: number }
+  /** Ask for a "Beyond your documents" section from the model's general knowledge. */
+  generalKnowledge?: boolean
+  onGeneralKnowledgeChange?: (on: boolean) => void
   onSubmit: (question: string) => void
 }
 
@@ -20,6 +23,8 @@ export function ChatInput({
   documentCount,
   placeholderOverride,
   prefill,
+  generalKnowledge = false,
+  onGeneralKnowledgeChange,
   onSubmit,
 }: ChatInputProps) {
   const [value, setValue] = useState('')
@@ -103,11 +108,30 @@ export function ChatInput({
               <Kbd>K</Kbd> focus
             </span>
           </p>
+          {onGeneralKnowledgeChange && (
+            <label
+              className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-500 select-none"
+              title="Adds a separate section from the model's own knowledge, not checked against your documents"
+            >
+              <input
+                type="checkbox"
+                role="switch"
+                checked={generalKnowledge}
+                onChange={(e) => onGeneralKnowledgeChange(e.target.checked)}
+                className="peer sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="relative h-4 w-7 rounded-full bg-zinc-200 transition-colors peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-accent-line after:absolute after:top-0.5 after:left-0.5 after:size-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3"
+              />
+              General knowledge
+            </label>
+          )}
           <button
             type="submit"
             disabled={!canSend}
             aria-label="Ask"
-            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400"
+            className={`${onGeneralKnowledgeChange ? '' : 'ml-auto '}inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400`}
           >
             Ask
             <ArrowUpIcon width="14" height="14" />

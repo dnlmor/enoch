@@ -33,6 +33,8 @@ class Message(BaseModel):
     citations: list[dict[str, Any]]
     document_ids: list[UUID]
     created_at: datetime
+    # The model's general knowledge, unchecked against the documents (8d); null if not asked.
+    beyond_documents: str | None = None
 
 
 class ConversationDetail(ConversationSummary):
@@ -88,6 +90,7 @@ def get_conversation(
                 citations=m.citations,
                 document_ids=m.document_ids,
                 created_at=m.created_at,
+                beyond_documents=m.beyond_documents,
             )
             for m in messages
         ],

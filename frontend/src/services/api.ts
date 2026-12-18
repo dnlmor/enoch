@@ -82,16 +82,23 @@ type StageEvent =
 
 /**
  * Asks a question and reports each backend stage as it really starts.
- * The answer only arrives after citation validation (no unverified text).
+ * The answer only arrives after citation validation. The only unverified text is the
+ * optional `beyond_documents` section, which the UI labels as unchecked.
  */
 export async function askQuestion(
   question: string,
   documentIds: string[],
   onStage: (stage: ChatStage) => void,
-  options: { conversationId?: string | null; signal?: AbortSignal } = {},
+  options: {
+    conversationId?: string | null
+    signal?: AbortSignal
+    /** Also ask for the "Beyond your documents" section (model's general knowledge). */
+    generalKnowledge?: boolean
+  } = {},
 ): Promise<ChatResponse> {
   const body: Record<string, unknown> = { question, document_ids: documentIds }
   if (options.conversationId) body.conversation_id = options.conversationId
+  if (options.generalKnowledge) body.general_knowledge = true
   const response = await request('/chat/stages', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

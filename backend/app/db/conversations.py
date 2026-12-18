@@ -40,6 +40,7 @@ class MessageRecord:
     citations: list[dict[str, Any]]
     document_ids: list[UUID]
     created_at: datetime
+    beyond_documents: str | None = None  # unchecked general knowledge (8d), never history
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class NewMessage:
     not_covered: str | None
     citations: list[dict[str, Any]]
     document_ids: list[UUID]
+    beyond_documents: str | None = None
 
 
 class ConversationRepository(Protocol):
@@ -97,7 +99,8 @@ class ConversationRepository(Protocol):
 
 _MESSAGE_COLUMNS = (
     "id, conversation_id, position, question, standalone_question, answer, abstained, "
-    "abstention_reason, partial, not_covered, citations, document_ids, created_at"
+    "abstention_reason, partial, not_covered, citations, document_ids, created_at, "
+    "beyond_documents"
 )
 
 
@@ -116,6 +119,7 @@ def _message(row: dict[str, Any]) -> MessageRecord:
         citations=list(row["citations"]),
         document_ids=list(row["document_ids"]),
         created_at=row["created_at"],
+        beyond_documents=row["beyond_documents"],
     )
 
 
@@ -189,11 +193,11 @@ class PostgresConversationRepository:
                 f"""insert into messages (
                         conversation_id, owner_id, position, question, standalone_question,
                         answer, abstained, abstention_reason, partial, not_covered,
-                        citations, document_ids)
+                        citations, document_ids, beyond_documents)
                     select %(conv)s, %(owner)s,
                            coalesce(max(position) + 1, 0), %(question)s, %(standalone)s,
                            %(answer)s, %(abstained)s, %(reason)s, %(partial)s,
-                           %(not_covered)s, %(citations)s, %(docs)s
+                           %(not_covered)s, %(citations)s, %(docs)s, %(beyond)s
                     from messages where conversation_id = %(conv)s
                     returning {_MESSAGE_COLUMNS}""",  # noqa: S608 (constant columns)
                 {
@@ -208,6 +212,7 @@ class PostgresConversationRepository:
                     "not_covered": message.not_covered,
                     "citations": Jsonb(message.citations),
                     "docs": message.document_ids,
+                    "beyond": message.beyond_documents,
                 },
             ).fetchone()
             conn.execute(

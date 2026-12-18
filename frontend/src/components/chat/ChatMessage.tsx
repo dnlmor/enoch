@@ -6,6 +6,7 @@ import { useEvidence } from '../../hooks/useEvidence'
 import { EnochMark } from '../ui/Icons'
 import { ErrorBanner } from '../ui/ErrorBanner'
 import { AnswerText } from './AnswerText'
+import { BeyondDocuments } from './BeyondDocuments'
 import { CoverageHeader } from './CoverageHeader'
 import { ProcessingState } from './ProcessingState'
 
@@ -16,6 +17,8 @@ export interface Turn {
   stage: ChatStage | null
   response?: AnswerView
   error?: Error
+  /** The "Beyond your documents" section was asked for with this question. */
+  generalKnowledge?: boolean
 }
 
 const ERROR_TITLES: Record<string, string> = {
@@ -63,7 +66,11 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
         ) : !turn.response ? (
           <div className="flex gap-2.5">
             <EnochMark className="mt-0.5 shrink-0" />
-            <ProcessingState stage={turn.stage} startedAt={turn.startedAt} />
+            <ProcessingState
+              stage={turn.stage}
+              startedAt={turn.startedAt}
+              withGeneralKnowledge={turn.generalKnowledge}
+            />
           </div>
         ) : turn.response.abstained ? (
           <div className="max-w-[68ch]">
@@ -78,6 +85,11 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
               Enoch only answers from the documents you selected, and it could not find support for
               this question there. Try rephrasing, or select other documents.
             </p>
+            {turn.response.beyond_documents && (
+              <div className="mt-4">
+                <BeyondDocuments text={turn.response.beyond_documents} />
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -96,6 +108,9 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
               onCite={(ids, claim) => pin(evidenceOf(turn), { ids, claim })}
               onFocusClaim={(ids, claim) => hover(evidenceOf(turn), ids ? { ids, claim } : null)}
             />
+            {turn.response.beyond_documents && (
+              <BeyondDocuments text={turn.response.beyond_documents} />
+            )}
           </>
         )}
       </div>
