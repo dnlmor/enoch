@@ -48,12 +48,14 @@ from app.evaluation.metrics import (
 )
 from app.generation.followup import context_search_query
 from app.generation.llm_client import OllamaClient
+from app.generation.pictures import PictureDescriber
 from app.generation.prompts import REASONING_HEADING
 from app.ingestion.embedder import SentenceTransformerEmbedder
+from app.ingestion.pictures import PICTURE_LABEL
 from app.ingestion.validation import validate_upload
 from app.retrieval.retriever import retrieve
 from app.services.chat_service import answer_question, retrieval_plan
-from app.services.ingestion_service import process_document
+from app.services.ingestion_service import PictureSettings, process_document
 from app.storage.base import new_storage_key
 
 logger = logging.getLogger("enoch.eval")
@@ -132,6 +134,8 @@ class ItemResult:
     judgement_facts_dropped: int = 0
     judgement_table: str | None = None
     expected_mode: str | None = None
+    # A cited passage holds a model-written picture description (the answer is flagged).
+    from_picture: bool = False
 
 
 def main() -> None:
@@ -160,7 +164,6 @@ def main() -> None:
         embedder = SentenceTransformerEmbedder(
             settings.embedding_model, batch_size=settings.embedding_batch_size
         )
-        doc_ids, ingest_info = _ingest(benchmark, args.documents, repository, embedder, settings)
         llm = None
         if not args.retrieval_only:
             llm = OllamaClient(
@@ -168,6 +171,17 @@ def main() -> None:
                 settings.ollama_model,
                 timeout_seconds=settings.ollama_timeout_seconds,
             )
+        # Slide pictures are described only when a model is available (9b-2).
+        pictures = None
+        if llm is not None and settings.picture_descriptions:
+            pictures = PictureSettings(
+                describer=PictureDescriber(llm, settings.generation),
+                max_per_document=settings.picture_max_per_document,
+                min_share=settings.picture_min_share,
+            )
+        doc_ids, ingest_info = _ingest(
+            benchmark, args.documents, repository, embedder, settings, pictures
+        )
         page_texts = {
             key: {p.page_number: p.text for p in repository.get_pages(EVAL_OWNER_ID, doc_id)}
             for key, doc_id in doc_ids.items()
@@ -227,6 +241,11 @@ def _parse_args() -> argparse.Namespace:
         help="sampling seed (repeat with other seeds to see how stable answers are)",
     )
     parser.add_argument(
+        "--pictures",
+        choices=["on", "off"],
+        help="describe slide pictures with the model at ingestion (default: settings)",
+    )
+    parser.add_argument(
         "--two-step",
         choices=["on", "off"],
         help="judgement questions: list and check facts first (on) or answer in one step",
@@ -271,6 +290,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["ollama_think"] = None if args.think == "default" else args.think == "on"
     if args.two_step:
         update["judgement_two_step"] = args.two_step == "on"
+    if args.pictures:
+        update["picture_descriptions"] = args.pictures == "on"
     if args.question_first:
         update["prompt_question_first"] = args.question_first == "on"
     if args.chunk_target:
@@ -298,6 +319,7 @@ def _ingest(
     repository: PostgresDocumentRepository,
     embedder: SentenceTransformerEmbedder,
     settings: Settings,
+    pictures: PictureSettings | None = None,
 ) -> tuple[dict[str, UUID], dict[str, Any]]:
     for existing in repository.list(EVAL_OWNER_ID):
         repository.delete(EVAL_OWNER_ID, existing.id)
@@ -341,6 +363,7 @@ def _ingest(
             chunking=settings.chunking,
             owner_id=EVAL_OWNER_ID,
             document_id=record.id,
+            pictures=pictures,
         )
         done = repository.get(EVAL_OWNER_ID, record.id)
         if done is None or done.status != "ready":
@@ -483,6 +506,7 @@ def _run_item(
     result.dropped_sentences = chat.dropped_sentences
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
+    result.from_picture = any(PICTURE_LABEL in s.hit.text for s in chat.citations)
     result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
     result.prompt_tokens = chat.prompt_tokens
     result.completion_tokens = chat.completion_tokens
@@ -597,6 +621,7 @@ def _report(args, settings, benchmark, ingest_info, results) -> dict[str, Any]:
             "embedding_model": settings.embedding_model,
             "llm": None if args.retrieval_only else settings.ollama_model,
             "think": settings.ollama_think,
+            "picture_descriptions": settings.picture_descriptions and not args.retrieval_only,
             "chunking": asdict(settings.chunking),
             "retrieval": asdict(settings.retrieval),
             "generation": asdict(settings.generation),

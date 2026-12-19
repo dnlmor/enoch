@@ -12,6 +12,7 @@ from app.api.dependencies import (
     EmbedderDep,
     ModelCallLimit,
     OwnerId,
+    Pictures,
     Repository,
     Storage,
     UploadLimit,
@@ -40,6 +41,7 @@ async def upload(
     repository: Repository,
     storage: Storage,
     embedder: EmbedderDep,
+    pictures: Pictures,
     settings: AppSettings,
 ) -> DocumentOut:
     # Read at most one byte past the limit: enough to know it's too big
@@ -67,6 +69,7 @@ async def upload(
         chunking=settings.chunking,
         owner_id=owner_id,
         document_id=document.id,
+        pictures=pictures,
     )
     return DocumentOut.from_record(document)
 

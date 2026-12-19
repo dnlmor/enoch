@@ -115,6 +115,11 @@ function Passage({
         <span className="shrink-0 text-zinc-500 tabular-nums">
           {formatPages(citation.page_numbers, citation.filename)}
         </span>
+        {citation.from_picture && (
+          <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-900">
+            Picture, described by Enoch
+          </span>
+        )}
       </button>
       <p
         className={`px-3 pt-1.5 text-[13px] leading-relaxed text-zinc-700 ${full ? '' : 'line-clamp-3'} ${long ? '' : 'pb-3'}`}

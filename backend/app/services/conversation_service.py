@@ -6,6 +6,7 @@ from uuid import UUID
 from app.core.errors import NotFoundError
 from app.db.conversations import ConversationRecord, ConversationRepository, NewMessage
 from app.generation.followup import Turn
+from app.ingestion.pictures import PICTURE_LABEL
 from app.services.chat_service import ChatResult
 
 TITLE_CHARS = 80
@@ -50,6 +51,7 @@ def citation_snapshot(result: ChatResult) -> list[dict[str, Any]]:
             "filename": s.hit.filename,
             "page_numbers": list(s.hit.page_numbers),
             "excerpt": excerpt(s.hit.text),
+            "from_picture": PICTURE_LABEL in s.hit.text,
         }
         for s in result.citations
     ]

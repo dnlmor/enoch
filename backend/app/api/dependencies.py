@@ -12,7 +12,9 @@ from app.core.rate_limit import SlidingWindowLimiter
 from app.db.conversations import ConversationRepository, PostgresConversationRepository
 from app.db.documents import DocumentRepository, PostgresDocumentRepository
 from app.generation.llm_client import ChatModel
+from app.generation.pictures import PictureDescriber
 from app.ingestion.embedder import Embedder
+from app.services.ingestion_service import PictureSettings
 from app.storage.base import FileStorage
 
 
@@ -41,12 +43,30 @@ def get_llm(request: Request) -> ChatModel:
     return request.app.state.llm
 
 
+def get_picture_settings(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> PictureSettings:
+    """Slide pictures are described only when the setting is on and a model is loaded."""
+    llm = getattr(request.app.state, "llm", None)
+    describer = (
+        PictureDescriber(llm, settings.generation)
+        if llm is not None and settings.picture_descriptions
+        else None
+    )
+    return PictureSettings(
+        describer=describer,
+        max_per_document=settings.picture_max_per_document,
+        min_share=settings.picture_min_share,
+    )
+
+
 OwnerId = Annotated[UUID, Depends(get_owner_id)]
 Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
 Conversations = Annotated[ConversationRepository, Depends(get_conversation_repository)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
 LLM = Annotated[ChatModel, Depends(get_llm)]
+Pictures = Annotated[PictureSettings, Depends(get_picture_settings)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 
 

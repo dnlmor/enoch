@@ -7,23 +7,36 @@ by an exception.
 
 import logging
 import time
+from dataclasses import dataclass
 from uuid import UUID
 
 import pypdfium2 as pdfium
 
 from app.core.metrics import metrics
 from app.db.documents import DocumentRepository
+from app.generation.llm_client import LLMUnavailableError
+from app.generation.pictures import PictureDescriber
 from app.ingestion.chunker import ChunkingConfig, chunk_pages, chunk_slides
 from app.ingestion.cleaner import clean_text
 from app.ingestion.embedder import Embedder
 from app.ingestion.pdf_parser import PageText, parse_pdf
-from app.ingestion.pptx_parser import InvalidPptxDocument, parse_pptx
+from app.ingestion.pictures import PICTURE_LABEL, choose, prepare_image
+from app.ingestion.pptx_parser import NOTES_LABEL, InvalidPptxDocument, parse_pptx, slide_pictures
 from app.storage.base import FileStorage, StorageObjectNotFoundError, kind_of
 
 logger = logging.getLogger(__name__)
 
 # Below this many characters in the whole document, treat it as scanned/image-only.
 MIN_DOCUMENT_CHARS = 20
+
+
+@dataclass(frozen=True)
+class PictureSettings:
+    """Slide pictures (9b-2): which to describe. None/limit 0 turns descriptions off."""
+
+    describer: PictureDescriber | None = None
+    max_per_document: int = 20
+    min_share: float = 0.15
 
 
 class EmbeddingError(RuntimeError):
@@ -38,6 +51,7 @@ def process_document(
     chunking: ChunkingConfig,
     owner_id: UUID,
     document_id: UUID,
+    pictures: PictureSettings | None = None,
 ) -> None:
     if not repository.mark_processing(owner_id, document_id):
         logger.info("Document %s not claimable (missing or already processed)", document_id)
@@ -61,6 +75,9 @@ def process_document(
         parsed = parse_pptx(data) if slides else parse_pdf(data)
         pages = [PageText(p.page_number, clean_text(p.text)) for p in parsed.pages]
         mark = lap("parse", started)
+        if slides and pictures and pictures.describer and pictures.max_per_document > 0:
+            pages = _add_picture_descriptions(data, pages, pictures, document_id)
+            mark = lap("pictures", mark)
 
         if sum(len(p.text) for p in pages) < MIN_DOCUMENT_CHARS:
             repository.mark_failed(owner_id, document_id, "no_extractable_text")
@@ -128,3 +145,59 @@ def process_document(
         metrics.count("ingest.failed.processing_error")
         # Logs the stack trace for debugging, but never the document text.
         logger.exception("Unexpected error while processing document %s", document_id)
+
+
+def _add_picture_descriptions(
+    data: bytes, pages: list[PageText], settings: PictureSettings, document_id: UUID
+) -> list[PageText]:
+    """Each chosen picture's description, labelled, added to its slide before the notes.
+
+    If the model is unreachable the remaining pictures are skipped and the document is
+    still made ready with its text; the counts are logged.
+    """
+    describer = settings.describer
+    if describer is None:
+        return pages
+    found = slide_pictures(data, settings.min_share)
+    chosen, over_limit = choose(found, settings.max_per_document)
+    described: dict[int, list[str]] = {}
+    done = unreadable = 0
+    for index, picture in enumerate(chosen):
+        png = prepare_image(picture.blob)
+        if png is None:
+            unreadable += 1
+            continue
+        try:
+            text = describer.describe(png)
+        except LLMUnavailableError:
+            logger.warning(
+                "Model unavailable: %d of %d pictures not described for document %s",
+                len(chosen) - index,
+                len(chosen),
+                document_id,
+            )
+            metrics.count("ingest.pictures.model_unavailable")
+            break
+        if text:
+            described.setdefault(picture.slide_number, []).append(f"{PICTURE_LABEL} {text}")
+            done += 1
+    metrics.count("ingest.pictures.described", done)
+    logger.info(
+        "Document %s pictures: %d found, %d described, %d unreadable, %d over the limit",
+        document_id,
+        len(found),
+        done,
+        unreadable,
+        over_limit,
+    )
+    return [_with_pictures(page, described.get(page.page_number, [])) for page in pages]
+
+
+def _with_pictures(page: PageText, descriptions: list[str]) -> PageText:
+    if not descriptions:
+        return page
+    lines = page.text.split("\n") if page.text else []
+    notes = [i for i, line in enumerate(lines) if line.startswith(NOTES_LABEL)]
+    at = notes[0] if notes else len(lines)
+    lines[at:at] = descriptions
+    return PageText(page.page_number, "\n".join(lines))

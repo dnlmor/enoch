@@ -7,17 +7,21 @@ Harbour Swim Club - Season Plan 2027 (7 slides) plants:
   - a fact that is only in the speaker notes (slide 6);
   - a percentage of a total, for a calculation (slide 3).
 
-Harbour Swim Club - Results Review 2026 (5 slides, Milestone 9b) plants facts that are
+Harbour Swim Club - Results Review 2026 (7 slides, Milestone 9b) plants facts that are
 only inside slide objects, never in plain text:
   - a native table (slide 2);
   - a native column chart: values only in the chart data (slide 3);
   - a SmartArt diagram: text only in the diagram's data part (slide 4);
-  - a pie chart stored as fractions with a percent format (slide 5).
+  - a pie chart stored as fractions with a percent format (slide 5);
+  - a picture of a bar chart, values only in the pixels, plus a small logo that must be
+    skipped as too small (slide 6, 9b-2);
+  - a slide that is only a picture: a poster with no slide text at all (slide 7, 9b-2).
 """
 
 import io
 
 from lxml import etree
+from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
@@ -35,7 +39,7 @@ _P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 _R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _DIAGRAM_DATA_TYPE = "application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml"
 
-TITLE_SLIDE, TITLE_AND_CONTENT, TITLE_ONLY = 0, 1, 5
+TITLE_SLIDE, TITLE_AND_CONTENT, TITLE_ONLY, BLANK = 0, 1, 5, 6
 
 
 def _bullets(prs, title: str, lines: list[str]):
@@ -162,6 +166,48 @@ def _add_smartart(slide, items: list[str]) -> None:
     slide.shapes._spTree.append(etree.fromstring(frame))
 
 
+def _png(draw, size=(960, 540)) -> io.BytesIO:
+    image = Image.new("RGB", size, "white")
+    draw(ImageDraw.Draw(image))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    out.seek(0)
+    return out
+
+
+def _font(size: int):
+    return ImageFont.load_default(size=size)
+
+
+def bookings_picture() -> io.BytesIO:
+    """A bar chart drawn as pixels: Mon 18, Tue 25, Wed 31 lane bookings."""
+
+    def draw(d):
+        d.text((40, 30), "Lane bookings per day", fill="black", font=_font(40))
+        for i, (day, value) in enumerate([("Mon", 18), ("Tue", 25), ("Wed", 31)]):
+            x, h = 140 + i * 240, value * 10
+            d.rectangle([x, 460 - h, x + 120, 460], fill=(40, 90, 160))
+            d.text((x + 30, 470), day, fill="black", font=_font(28))
+            d.text((x + 35, 460 - h - 40), str(value), fill="black", font=_font(28))
+
+    return _png(draw)
+
+
+def logo_picture() -> io.BytesIO:
+    return _png(lambda d: d.text((10, 30), "HSC-77", fill="black", font=_font(40)), (200, 120))
+
+
+def poster_picture() -> io.BytesIO:
+    def draw(d):
+        d.rectangle([20, 20, 940, 520], outline=(40, 90, 160), width=8)
+        d.text((80, 80), "Club open day", fill="black", font=_font(64))
+        d.text((80, 200), "Saturday 13 March 2027", fill="black", font=_font(44))
+        d.text((80, 270), "10:00 to 14:00", fill="black", font=_font(44))
+        d.text((80, 340), "Free trial swims for all ages", fill="black", font=_font(36))
+
+    return _png(draw)
+
+
 def results_deck_pptx() -> bytes:
     prs = Presentation()
     prs.core_properties.title = "Harbour Swim Club - Results Review 2026"
@@ -206,6 +252,14 @@ def results_deck_pptx() -> bytes:
     spend.shapes.add_chart(
         XL_CHART_TYPE.PIE, Inches(2), Inches(1.8), Inches(6), Inches(4.5), shares
     )
+
+    bookings = _titled(prs, "Lane bookings")
+    bookings.shapes.add_picture(bookings_picture(), Inches(1), Inches(1.8), Inches(8))
+    # A small logo in the corner: below the size threshold, never described.
+    bookings.shapes.add_picture(logo_picture(), Inches(8.6), Inches(6.8), Inches(1))
+
+    poster = prs.slides.add_slide(prs.slide_layouts[BLANK])
+    poster.shapes.add_picture(poster_picture(), Inches(0.5), Inches(0.5), Inches(9))
 
     out = io.BytesIO()
     prs.save(out)

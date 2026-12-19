@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { useDocuments } from '../../hooks/useDocuments'
 import { useUpload } from '../../hooks/useUpload'
-import { documentCount, splitReasoning } from '../../lib/sources'
+import { ACCEPTED_FILES } from '../../lib/files'
+import { documentCount, pictureSources, splitReasoning } from '../../lib/sources'
 import type { AnswerView } from '../../types/api'
 import { EnochMark, PlusIcon, Spinner } from '../ui/Icons'
 
@@ -22,6 +23,7 @@ export function CoverageHeader({
   const passages = response.citations.length
   const documents = documentCount(response.citations)
   const reasoned = splitReasoning(response.answer).reasoning !== null
+  const pictures = pictureSources(response.citations)
 
   return (
     <div className="mb-3">
@@ -62,6 +64,12 @@ export function CoverageHeader({
           </button>
         )}
       </div>
+      {pictures.length > 0 && (
+        <p className="mt-2 max-w-[68ch] rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-3.5 py-2 text-[12.5px] leading-relaxed text-amber-950">
+          Part of this answer rests on a picture that Enoch described, not on text written in the
+          slides. Picture descriptions can misread numbers or labels: check {pictures.join(', ')}.
+        </p>
+      )}
       {response.partial && open && (
         <div
           id={panelId}
@@ -102,7 +110,7 @@ function GapUpload() {
       <input
         ref={inputRef}
         type="file"
-        accept="application/pdf,.pdf"
+        accept={ACCEPTED_FILES}
         multiple
         aria-label="Upload a document for the missing part"
         className="sr-only"

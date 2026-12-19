@@ -7,7 +7,7 @@ chat UI in Milestone 6.
 import logging
 import re
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx2
 
@@ -41,7 +41,7 @@ class LLMResponse:
 class ChatModel(Protocol):
     model_name: str
 
-    def chat(self, messages: list[dict[str, str]], options: GenerationOptions) -> LLMResponse: ...
+    def chat(self, messages: list[dict[str, Any]], options: GenerationOptions) -> LLMResponse: ...
 
 
 def strip_thinking(text: str) -> str:
@@ -71,7 +71,7 @@ class OllamaClient:
             transport=transport,
         )
 
-    def chat(self, messages: list[dict[str, str]], options: GenerationOptions) -> LLMResponse:
+    def chat(self, messages: list[dict[str, Any]], options: GenerationOptions) -> LLMResponse:
         payload = {
             "model": self.model_name,
             "messages": messages,

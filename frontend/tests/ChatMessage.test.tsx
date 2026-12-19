@@ -24,6 +24,31 @@ describe('ChatMessage', () => {
     expect(screen.getByRole('button', { name: '1 passage from 1 document' })).toBeInTheDocument()
   })
 
+  it('flags an answer that rests on a picture the model described', () => {
+    const response = {
+      ...ANSWER,
+      answer: 'There were 25 lane bookings on Tuesday [S1].',
+      citations: [
+        {
+          ...ANSWER.citations[0],
+          filename: 'results-review.pptx',
+          page_numbers: [6],
+          from_picture: true,
+        },
+      ],
+    }
+    render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)
+
+    expect(screen.getByText(/rests on a picture that Enoch described/)).toHaveTextContent(
+      'check slide 6 of results review',
+    )
+  })
+
+  it('shows no picture note for ordinary passages', () => {
+    render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
+    expect(screen.queryByText(/rests on a picture/)).not.toBeInTheDocument()
+  })
+
   it('merges adjacent markers from the same document into one chip', () => {
     const response = {
       ...ANSWER,

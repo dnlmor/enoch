@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -77,6 +77,32 @@ def test_grounded_answer_returns_validated_citations_with_pages(ctx):
     assert body["model"] == "fake-llm"
     assert body["retrieval"]["sources_in_prompt"] >= 1
     assert set(body["timings_ms"]) == {"retrieval", "generation", "total"}
+
+
+def test_citations_built_on_a_picture_description_are_marked(ctx):
+    from app.ingestion.pictures import PICTURE_LABEL
+
+    client, _, llm = ctx
+    plain = upload(client, PAGES)
+    llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+    first = ask(client, "How do plants use sunlight?", [plain]).json()
+    assert first["citations"][0]["from_picture"] is False
+
+    slide = client.post(
+        "/api/v1/documents",
+        files={
+            "file": (
+                "chart.pdf",
+                make_pdf([f"Lane bookings {PICTURE_LABEL} Mon: 18 Tue: 25 Wed: 31"]),
+                "application/pdf",
+            )
+        },
+    ).json()["id"]
+    llm.reply = "There were 25 lane bookings on Tuesday [S1]."
+    body = ask(client, "How many lane bookings were there on Tuesday?", [slide]).json()
+    assert body["citations"][0]["from_picture"] is True
+    (message,) = client.convs.messages(OWNER, UUID(body["conversation_id"]))
+    assert message.citations[0]["from_picture"] is True  # kept when the chat is reopened
 
 
 def test_uncited_answer_is_replaced_by_the_abstention(ctx, caplog):

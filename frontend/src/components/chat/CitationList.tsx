@@ -25,6 +25,11 @@ export function CitationCard({ citation, messageId }: { citation: Citation; mess
         <span className="shrink-0 text-zinc-500 tabular-nums">
           {formatPages(citation.page_numbers, citation.filename)}
         </span>
+        {citation.from_picture && (
+          <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 text-[11px] text-amber-900">
+            Picture, described by Enoch
+          </span>
+        )}
       </div>
       <p
         className={`mt-2 text-[13px] leading-relaxed text-zinc-600 ${long && !expanded ? 'line-clamp-4' : ''}`}

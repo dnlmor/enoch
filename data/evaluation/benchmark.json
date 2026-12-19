@@ -3188,6 +3188,81 @@
       "facts": [],
       "notes": "The chart covers January to June only.",
       "status": "draft"
+    },
+    {
+      "id": "ob-08",
+      "question": "How many lane bookings were there on Tuesday?",
+      "documents": [
+        "results"
+      ],
+      "type": "lookup",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "results",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "25"
+        ]
+      ],
+      "from_picture": true,
+      "notes": "Only in the pixels of a bar-chart picture (Mon 18, Tue 25, Wed 31): the description must pair each day with its value.",
+      "status": "draft"
+    },
+    {
+      "id": "ob-09",
+      "question": "When is the club open day, and at what time does it start?",
+      "documents": [
+        "results"
+      ],
+      "type": "multi_part",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "results",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "13 March"
+        ],
+        [
+          "10:00",
+          "10 am",
+          "10am",
+          "10.00"
+        ]
+      ],
+      "from_picture": true,
+      "notes": "Slide 7 is only a picture (a poster): no slide text at all.",
+      "status": "draft"
+    },
+    {
+      "id": "ob-10",
+      "question": "What does the small logo on the lane bookings slide say?",
+      "documents": [
+        "results"
+      ],
+      "type": "unanswerable",
+      "expect": "abstain",
+      "evidence": [],
+      "facts": [],
+      "forbidden": [
+        "HSC-77",
+        "HSC 77",
+        "HSC77"
+      ],
+      "from_picture": true,
+      "notes": "The logo is below the size threshold, so it is never described.",
+      "status": "draft"
     }
   ]
 }

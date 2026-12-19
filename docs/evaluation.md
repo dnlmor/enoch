@@ -714,3 +714,48 @@ behaves like one); a slide that is only a picture has no text until 9b.
 | Chart arithmetic (`ob-04`: June 1,905 − January 1,240 = 665) | correct |
 | Month outside the chart refused (`ob-07`) | yes |
 | Median total time | 6.7 s |
+
+## Milestone 9b-2: pictures on slides (described by the model at upload)
+
+- **Which pictures:** shown at least 15% of the slide's width and height (icons and logos
+  skipped), identical images described once, at most 20 per deck
+  (`PICTURE_MIN_SHARE`, `PICTURE_MAX_PER_DOCUMENT`, `PICTURE_DESCRIPTIONS`).
+- **Safety:** decoded with Pillow only for common raster formats under 40 million pixels,
+  re-encoded as PNG, at most 1024 px on the longest side; EMF/WMF/SVG skipped. Source
+  markers and source tags are removed from descriptions; descriptions capped at 1,500
+  characters. If Ollama is unreachable, the rest are skipped and the document is still
+  made ready with its text.
+- **Description prompt:** every piece of text, then each label paired with its value
+  (the first probe listed a bar chart's values apart from their days), then one or two
+  sentences on what the picture shows. Temperature 0, 400 tokens.
+- **In the passage:** after "Picture (described by the model, not checked against the
+  slide):", before the speaker notes. A slide that is only a picture becomes searchable.
+- **In answers (Daniel, 2026-12-19):** numbers from descriptions count as grounded; any
+  citation built on a description is marked `from_picture` (kept in saved chats), and the
+  answer shows a note asking the reader to check that slide.
+- **Benchmark:** results deck slide 6 (a drawn bar chart, Mon 18 / Tue 25 / Wed 31, plus a
+  small logo below the threshold) and slide 7 (a poster, no slide text); `ob-08`…`ob-10`
+  → 120 items.
+
+### Vision probe (2026-12-19, `scripts/probe_vision.py`, qwen3.5:9b, M1 Pro)
+
+One drawn 960×540 slide picture: accepted by Ollama, 5/5 planted facts read, 5.2 s,
+552 prompt tokens. Values were listed apart from their labels, which led to the
+label/value pairing step in the prompt.
+
+### Answers (2026-12-19, qwen3.5:9b, `--only ob- sl-`, run `9b2`)
+
+| | |
+|---|---|
+| Correct outcome | 17/17 |
+| Picture items (`ob-08` Tuesday = 25, `ob-09` 13 March 10:00) | 2/2, both flagged `from_picture` |
+| Logo below the size threshold refused (`ob-10`) | yes, "HSC-77" never appears |
+| Fact recall | 96% (`ob-04` wrong, see below) |
+| Citation precision | 100% |
+| Median total time | 6.6 s |
+
+**`ob-04` (not picture-related):** correct in `9b1`; in `9b2` the model named May (1,720)
+as the highest month while listing June = 1,905 in its own reasoning. The arithmetic
+check passed because 1,720 − 1,240 = 480 is correct: the check verifies calculations,
+not the premise they start from. Same weakness as `jd-02`, `br-02` (picking the top
+item in a list of numbers).

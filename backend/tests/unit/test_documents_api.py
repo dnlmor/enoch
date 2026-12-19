@@ -7,11 +7,15 @@ from app.api.dependencies import (
     get_document_repository,
     get_embedder,
     get_owner_id,
+    get_picture_settings,
     get_storage,
 )
 from app.core.config import get_settings
+from app.generation.llm_client import GenerationOptions
+from app.generation.pictures import PictureDescriber
 from app.main import app
-from tests.fakes import FakeEmbedder, InMemoryDocumentRepository, InMemoryStorage
+from app.services.ingestion_service import PictureSettings
+from tests.fakes import FakeEmbedder, FakeLLM, InMemoryDocumentRepository, InMemoryStorage
 from tests.fixtures.pdf_factory import make_pdf
 
 OWNER = uuid4()
@@ -24,6 +28,9 @@ def ctx():
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_owner_id] = lambda: OWNER
     app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    llm = FakeLLM(reply=lambda messages: f"Text in the picture: picture {len(llm.calls)}")
+    describer = PictureDescriber(llm, GenerationOptions())
+    app.dependency_overrides[get_picture_settings] = lambda: PictureSettings(describer=describer)
     # No lifespan: unit tests never open a database pool.
     client = TestClient(app)
     yield client, repo, storage
@@ -74,6 +81,26 @@ def test_upload_accepts_a_presentation_and_processes_it_by_slide(ctx):
     pages = [p.page_number for p in repo.get_pages(OWNER, repo.list(OWNER)[0].id)]
     assert pages == [1, 2, 3, 5, 6, 7]  # slide 4 is hidden
     assert detail["chunk_count"] == 6  # one passage per visible slide
+
+
+def test_slide_pictures_are_described_labelled_and_placed_on_their_slide(ctx):
+    from app.evaluation.synthetic_pptx import results_deck_pptx
+    from app.ingestion.pictures import PICTURE_LABEL
+
+    client, repo, _ = ctx
+    response = upload(
+        client,
+        results_deck_pptx(),
+        "results.pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    )
+    detail = client.get(f"/api/v1/documents/{response.json()['id']}").json()
+    assert detail["status"] == "ready" and detail["chunk_count"] == 7
+    pages = {p.page_number: p.text for p in repo.get_pages(OWNER, repo.list(OWNER)[0].id)}
+    # Two pictures are large enough (slide 6 chart, slide 7 poster); the logo is not.
+    assert pages[6] == f"Lane bookings\n{PICTURE_LABEL} Text in the picture: picture 1"
+    assert pages[7] == f"{PICTURE_LABEL} Text in the picture: picture 2"
+    assert all(PICTURE_LABEL not in pages[n] for n in range(1, 6))
 
 
 def test_duplicate_upload_is_rejected_with_existing_id(ctx):

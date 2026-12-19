@@ -68,6 +68,9 @@ class Item:
     # Ask for the "Beyond your documents" section too (8d); the grounded part is scored
     # as usual, the section is recorded and checked for source markers.
     general_knowledge: bool = False
+    # The answer is only in a slide picture: it exists only after the model describes it
+    # at ingestion (9b-2), so the answer-key check on parsed text skips it.
+    from_picture: bool = False
 
     @property
     def accepted(self) -> tuple[str, ...]:
@@ -117,6 +120,7 @@ def _item(entry: dict) -> Item:
             also_accept=tuple(entry.get("also_accept", [])),
             mode=entry.get("mode"),
             general_knowledge=bool(entry.get("general_knowledge", False)),
+            from_picture=bool(entry.get("from_picture", False)),
         )
     except KeyError as exc:
         raise BenchmarkError(f"Item {entry.get('id', '?')} is missing field {exc}") from exc

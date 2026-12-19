@@ -113,3 +113,17 @@ export function splitReasoning(text: string): { facts: string; reasoning: string
   const reasoning = text.slice(match.index + match[0].length).trim()
   return { facts: text.slice(0, match.index).trim(), reasoning: reasoning || null }
 }
+
+/**
+ * Where an answer rests on model-written picture descriptions, e.g.
+ * "slide 6 of results review" — empty when no citation comes from a picture.
+ */
+export function pictureSources(citations: Citation[]): string[] {
+  const seen = new Set<string>()
+  for (const c of citations) {
+    if (c.from_picture) {
+      seen.add(`${formatPages(c.page_numbers, c.filename)} of ${shortName(c.filename, 40)}`)
+    }
+  }
+  return [...seen]
+}

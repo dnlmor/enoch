@@ -2,6 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.ingestion.pictures import PICTURE_LABEL
 from app.services.chat_service import ChatResult
 
 EXCERPT_CHARS = 280
@@ -31,6 +32,8 @@ class Citation(BaseModel):
     filename: str
     page_numbers: list[int]
     excerpt: str
+    # The passage includes a picture description written by the model (9b-2).
+    from_picture: bool = False
 
 
 class RetrievalInfo(BaseModel):
@@ -85,6 +88,7 @@ class ChatResponse(BaseModel):
                     filename=s.hit.filename,
                     page_numbers=s.hit.page_numbers,
                     excerpt=_excerpt(s.hit.text),
+                    from_picture=PICTURE_LABEL in s.hit.text,
                 )
                 for s in r.citations
             ],

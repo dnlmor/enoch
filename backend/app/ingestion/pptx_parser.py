@@ -6,7 +6,8 @@ Text comes from the title, text boxes and placeholders (including grouped shapes
 reading order (top to bottom, then left to right), followed by the speaker notes.
 Hidden slides are skipped: they are not part of the presentation. Tables (every cell),
 charts (their underlying data: categories, series, values) and SmartArt diagrams (their
-text) are read exactly, without a model (Milestone 9b-1). Pictures are not read yet.
+text) are read exactly, without a model (Milestone 9b-1). Pictures are found by
+`slide_pictures` and described by the model during ingestion (Milestone 9b-2).
 
 The file is untrusted. Validation checks the archive before this runs (entry count,
 expanded size, no macros); python-pptx parses XML with entity resolution turned off.
@@ -20,6 +21,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from app.ingestion.pdf_parser import PageText, ParsedPdf
+from app.ingestion.pictures import SlidePicture, large_enough
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,43 @@ def parse_pptx(data: bytes) -> ParsedPdf:
 
 def is_hidden(slide) -> bool:
     return slide._element.get("show") == "0"
+
+
+def slide_pictures(data: bytes, min_share: float) -> list[SlidePicture]:
+    """Pictures on visible slides shown at least `min_share` of the slide's width and
+    height, in slide order, then top to bottom and left to right (groups included)."""
+    try:
+        presentation = Presentation(io.BytesIO(data))
+    except Exception as exc:
+        raise InvalidPptxDocument() from exc
+    width, height = presentation.slide_width or 0, presentation.slide_height or 0
+    found: list[SlidePicture] = []
+    for number, slide in enumerate(presentation.slides, start=1):
+        if is_hidden(slide):
+            continue
+        on_slide = [
+            SlidePicture(number, top, left, blob)
+            for top, left, w, h, blob in _pictures(slide.shapes)
+            if large_enough(w, h, width, height, min_share)
+        ]
+        found.extend(sorted(on_slide, key=lambda p: (p.top, p.left)))
+    return found
+
+
+def _pictures(shapes):
+    """(top, left, width, height, image bytes) for every picture, inside groups too."""
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            yield from _pictures(shape.shapes)
+            continue
+        if not hasattr(type(shape), "image"):
+            continue  # text, tables, charts, media without a poster image, ...
+        try:
+            blob = shape.image.blob  # pictures and filled picture placeholders
+        except Exception:  # an empty placeholder, a broken or external image link
+            logger.info("Skipped a picture whose image could not be read")
+            continue
+        yield (shape.top or 0, shape.left or 0, shape.width or 0, shape.height or 0, blob)
 
 
 def count_slides(data: bytes) -> int:

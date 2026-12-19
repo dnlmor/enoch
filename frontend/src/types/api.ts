@@ -29,6 +29,8 @@ export interface Citation {
   filename: string
   page_numbers: number[]
   excerpt: string
+  /** The passage includes a picture description written by the model (9b-2). */
+  from_picture?: boolean
 }
 
 export interface ChatResponse {

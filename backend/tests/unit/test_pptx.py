@@ -11,7 +11,7 @@ import pytest
 from app.core.errors import InvalidPptxError, UnsupportedFileTypeError
 from app.evaluation.synthetic_pptx import deck_pptx, results_deck_pptx
 from app.ingestion import validation
-from app.ingestion.pptx_parser import InvalidPptxDocument, parse_pptx
+from app.ingestion.pptx_parser import InvalidPptxDocument, parse_pptx, slide_pictures
 from app.ingestion.validation import validate_upload
 from app.storage.base import kind_of, new_storage_key, validate_storage_key
 
@@ -88,6 +88,17 @@ def test_smartart_text_is_read_in_the_diagram_order(results_slides):
     assert results_slides[4].split("\n")[1] == (
         "Diagram: Splash group; Development squad; Performance squad; Regional team"
     )
+
+
+def test_only_pictures_shown_large_enough_are_found_in_slide_order():
+    found = slide_pictures(results_deck_pptx(), min_share=0.15)
+    assert [p.slide_number for p in found] == [6, 7]  # the small logo on slide 6 is skipped
+    assert slide_pictures(results_deck_pptx(), min_share=0.05)[1].slide_number == 6  # logo
+    assert slide_pictures(deck_pptx(), min_share=0.15) == []
+
+
+def test_a_picture_only_slide_is_still_a_page(results_slides):
+    assert results_slides[7] == ""  # filled by the picture description at ingestion
 
 
 def test_a_broken_file_is_reported_as_invalid():

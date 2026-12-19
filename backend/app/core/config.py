@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     # 2026-12-18: on qwen3.5:9b step A gave a usable table for 4 of 10 judgement items
     # (none for the MVP question) and added 8-19 s; kept for weaker models (V1.5).
     judgement_two_step: bool = False
+    # Slide pictures (9b-2): described by the model at upload, labelled as model-written.
+    # Only pictures shown at least PICTURE_MIN_SHARE of the slide's width and height
+    # (icons and logos are skipped), at most PICTURE_MAX_PER_DOCUMENT per presentation.
+    picture_descriptions: bool = True
+    picture_max_per_document: int = Field(default=20, ge=0, le=100)
+    picture_min_share: float = Field(default=0.15, gt=0, le=1)
     # Log raw model output when an answer is withheld (development aid; it can
     # quote document text, so keep it off for any shared or public deployment).
     log_withheld_model_output: bool = True
