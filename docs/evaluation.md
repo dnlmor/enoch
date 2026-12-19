@@ -784,3 +784,34 @@ figure "must be calculated" → the note rule now also accepts "must / has to / 
 calculated" (it already accepted "can be calculated"). jd-02 (refused the MVP this time)
 and jd-08 (first sentence 35%, reasoning says 40 is larger: a contradiction with no
 marker) stay known limits.
+
+## Version 1 final run (2026-12-19, qwen3.5:9b, M1 Pro, two halves)
+
+Runs `v1-final-a` (`--only ni- rg- x- nw- lec- fu-`, 67 items) and `v1-final-b`
+(`--only rs- jd- md- br- gk- sl- ob-`, 53 items) on commit `af283ab`.
+
+| | Result |
+|---|---|
+| Correct outcome | **119/120** (A 66/67, B 53/53) |
+| Earlier items (Milestones 1–7) | 66/67 (`rg-04`: over-careful note, as in the M8 final run) |
+| Reasoning (`rs-`), scored on the direct answer | 12/12 |
+| Judgement verdicts | 8/10 (`jd-08` wrong, 35% over 40%; `jd-02` says the MVP can't be determined, then names Elena Ruiz by meet records while miscounting wins: Owen Pike and Ravi Menon won events it says they didn't) |
+| Traps (`jd-10`…`jd-13`) | 4/4 refused |
+| Several documents / every item (`md-`, `br-`) | 7/7 outcomes; `md-03` thin (wrong passage, 1 sentence removed), `br-01` facts 40%, `br-02` facts 86% (known limits) |
+| Slides (`sl-`, `ob-`) | 17/17; picture items 2/2, logo refused |
+| "Beyond your documents" given | 4/4, checked by hand: `gk-01` wrong (Cielo, 21.34, Rome 2009, "short course"; the record before March 2026 was Cielo's 20.91, São Paulo, December 2009, long course; current: McEvoy, 20.88, March 2026); `gk-02` matches the USDA figure (about 63 mg per 1 oz shot); `gk-03` broadly right; `gk-04` repeats the documents' answer |
+| Forbidden facts | 0% |
+| Strict recall@5 | 99% (A), 95% (B: broad and multi-document questions) |
+| Retries | arithmetic 1 + 1 (`ni-12`, `md-03`); self-correction 1 (`ob-04`: first answer corrected itself, the retry gave June, +665 directly) |
+| Median total time | 14.4 s (A), 13.5 s (B); p90 18.1 s / 32.4 s |
+
+Accepted as honest outcomes: `ni-17` and `fu-08` (honest partial instead of refusal,
+allowed since 8b). Citation precision is lower in half B (87%) because brainstorm and
+document-by-document answers cite more passages than the answer key lists (`rs-06`,
+`md-01`, `md-05`), not because cited passages are missing.
+
+**Known limits for Version 1:** placings and maxima in ranked results (`jd-02`, `jd-08`,
+`br-02`; `ob-04` without a self-correction), per-item search for "for each" questions
+(`br-01`), vague comparisons (`md-03`), unreliable general knowledge (labelled),
+run-to-run variation in notes (`rg-04`), citations that prove a passage exists but not
+that it supports every clause.

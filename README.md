@@ -1,12 +1,13 @@
 # Enoch
 
-A local, document-grounded assistant for English PDFs. Upload your documents, ask
-questions, and get answers built only from them, with page citations, and an honest
-"I couldn't find this in the selected documents" when they don't say.
+A local, document-grounded assistant for English PDFs and PowerPoint decks. Upload your
+documents, ask questions, and get answers built only from them, with page and slide
+citations, and an honest "I couldn't find this in the selected documents" when they
+don't say.
 
-> **Status:** Version 1, in development. Milestones 0–8 are done; next are slides
-> (Milestone 9) and the Version 1 delivery (Milestone 10). Enoch runs locally on a
-> MacBook; a public demo is planned for Version 1.5.
+> **Status:** Version 1, in development. Milestones 0–9 are done; next is the Version 1
+> delivery (Milestone 10). Enoch runs locally on a MacBook; a public demo is planned for
+> Version 1.5.
 
 ## What it does
 
@@ -25,6 +26,11 @@ questions, and get answers built only from them, with page citations, and an hon
   the fastest?", "suggest ways to…", "what do these documents say about…", "list every…".
 - **Several documents at once.** Questions about a set of documents get passages from
   each one and an answer document by document.
+- **Slides as well as PDFs.** `.pptx` decks are read slide by slide and cited by slide
+  number: text boxes in reading order, speaker notes, tables, the data behind charts and
+  SmartArt text (read exactly from the file). Hidden slides are skipped. Pictures on
+  slides are described by the local model at upload; an answer that relies on such a
+  description is flagged so you can check the slide.
 - **Follow-up questions and saved conversations**, and per-document summaries.
 - **Optional "Beyond your documents".** Off by default. When turned on, a separate,
   clearly labelled section adds the model's general knowledge, marked as unchecked and
@@ -34,7 +40,10 @@ questions, and get answers built only from them, with page citations, and an hon
 ## How it works
 
 ```
-PDF ─▶ page text (pypdfium2) ─▶ chunks (≈350 tokens, bge tokenizer) ─▶ embeddings (bge-small)
+PDF  ─▶ page text (pypdfium2) ──────────────┐
+PPTX ─▶ slide text, tables, chart data,     ├─▶ chunks (≈350 tokens; one per slide) ─▶ embeddings (bge-small)
+        SmartArt (python-pptx) + picture    │
+        descriptions (qwen3.5:9b) ──────────┘
                                                                         │
                                                 Postgres + pgvector + full-text index
                                                                         │
@@ -45,26 +54,31 @@ question ─▶ route ─▶ hybrid search (vector + keyword, RRF) ─▶ passag
 
 ## Evaluation
 
-Measured, not assumed: a benchmark of 103 questions over five documents, two real
-public papers (the NIST AI Risk Management Framework 1.0 and the Ragas paper) and three
-synthetic documents with known answers. Final Milestone 8 run on qwen3.5:9b:
+Measured, not assumed: a benchmark of 120 questions over seven documents, two real
+public papers (the NIST AI Risk Management Framework 1.0 and the Ragas paper) and five
+synthetic documents with known answers (three PDFs and two PowerPoint decks). Version 1
+final run on qwen3.5:9b, 19 December 2026:
 
 | | Result |
 |---|---|
-| Correct outcome (answer / partial answer / refusal) | 102 / 103 |
-| Questions from Milestones 1–7 | 66 / 67 |
-| Reasoning questions (calculations, hypotheticals, arguments) | 12 / 12 |
+| Correct outcome (answer / partial answer / refusal) | 119 / 120 |
+| Questions from Milestones 1–7 (lookups, lists, follow-ups, partial and absent answers) | 66 / 67 |
+| Reasoning questions (calculations, hypotheticals, arguments), result in the first sentence | 12 / 12 |
 | Judgement questions, correct verdict | 8 / 10 |
 | Trap questions refused (nothing in the documents to judge by) | 4 / 4 |
+| Questions over several documents, or about every item | 7 / 7 outcomes |
+| Slide questions (text, notes, tables, charts, SmartArt, pictures) | 17 / 17 |
 | Answers using a fact deliberately absent from the documents | 0 % |
-| Correct passage among the 5 given to the model (lookups) | 98–100 % |
-| Median answer time on an M1 Pro (lookups / other questions) | ~11–16 s / ~15–18 s |
+| Answer passage among the 5 retrieved (lookups and earlier items) | 99 % |
+| Median / slow (p90) answer time on an M1 Pro | ~14 s / ~18–32 s |
 
 Known limits (documented, with the benchmark items that show them): the model can
-misread placings in ranked results ("1. X; 2. Y"); "for each X" questions whose details
-sit in separate sections need one search per item, which is not done to keep answers
-fast; and the general-knowledge section can be confidently wrong, which is why it is
-labelled. Details, method and every intermediate result: [docs/evaluation.md](docs/evaluation.md).
+misread placings and pick the wrong maximum in ranked results; "for each X" questions
+whose details sit in separate sections need one search per item, which is not done to
+keep answers fast; and the general-knowledge section can be confidently wrong (in the
+final run it gave a world record with the wrong time and meet, and missed the newer
+record), which is why it is labelled.
+Details, method and every intermediate result: [docs/evaluation.md](docs/evaluation.md).
 
 ## Stack
 
@@ -74,6 +88,7 @@ labelled. Details, method and every intermediate result: [docs/evaluation.md](do
 | Backend | Python 3.14, FastAPI, psycopg 3 |
 | Database | Supabase Postgres with pgvector (HNSW) and full-text search |
 | PDF parsing | pypdfium2 |
+| Slides | python-pptx; Pillow for slide pictures |
 | Embeddings | `BAAI/bge-small-en-v1.5` (Sentence Transformers, local) |
 | Language model | `qwen3.5:9b` via Ollama, local, thinking turned off |
 | Tests and CI | pytest, Vitest, Ruff, oxlint, Prettier, GitHub Actions |
@@ -106,8 +121,9 @@ Open http://127.0.0.1:5173.
 | `make lint` / `make format` | Lint and type-check / auto-format both apps |
 | `make eval` | The benchmark (Docker + Ollama); e.g. `make eval EVAL_ARGS="--only jd-"` |
 
-Limits (in `backend/.env`): 50 MB per PDF, 300 pages, 50 MB per library; 20 model calls
-per minute and 30 uploads per hour per user.
+Limits (in `backend/.env`): 50 MB per file, 300 pages or slides, 50 MB per library; at
+most 20 pictures described per deck; 20 model calls per minute and 30 uploads per hour
+per user.
 
 ## Security and privacy
 
@@ -122,8 +138,8 @@ Threats and protections: [docs/security.md](docs/security.md).
 
 ## Roadmap
 
-- **Version 1** (now): local; Milestone 9 adds slides (`.pptx` text first, then tables
-  and images); Milestone 10 is the delivery (documentation, demo video).
+- **Version 1** (now): local; slides done in Milestone 9; Milestone 10 is the delivery
+  (documentation, demo video).
 - **Version 1.5:** public demo without registration (hosted model, anonymous sessions,
   retention and rate limits), images inside PDFs.
 - **Version 2:** research assistant (research across documents, notes, comparing
@@ -133,7 +149,8 @@ Threats and protections: [docs/security.md](docs/security.md).
 
 ## Licences
 
-Enoch's own licence is still to be decided. Models: qwen3.5 (Apache 2.0) and
-bge-small-en-v1.5 (MIT). Benchmark documents: the NIST AI RMF 1.0 (a U.S. government
+Enoch's own code: [MIT](LICENSE). Models: qwen3.5 (Apache 2.0) and
+bge-small-en-v1.5 (MIT). Libraries for documents: pypdfium2 (Apache 2.0 or BSD-3-Clause),
+python-pptx (MIT), Pillow (MIT-CMU). Benchmark documents: the NIST AI RMF 1.0 (a U.S. government
 publication) and the Ragas paper (CC BY 4.0) are downloaded by `scripts/fetch_eval_docs.sh`,
 not stored in the repository; the other three are generated by the code.
