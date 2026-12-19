@@ -195,8 +195,10 @@ _NOTHING_MISSING_NOTE = re.compile(
     r"|^\W*none of the (?:parts|question)\b"
     r"|^\W*no parts? of the question\b"
     r"|(?<!not )\b(?:fully|completely|entirely) (?:answered|addressed|covered)\b"
-    # "... not stated directly, but it can be calculated from the figures above"
-    r"|\b(?:can|could) be (?:calculated|computed|derived|worked out|performed|done)\b"
+    # "... not stated directly, but it can be calculated from the figures above";
+    # "it must be calculated from the 2025 figure and the growth rate" (rs-10, 9b-2)
+    r"|\b(?:can|could|must|has to|have to|needs? to) be "
+    r"(?:calculated|computed|derived|worked out|performed|done)\b"
     r"|\b(?:the )?question (?:assumes|specifies|gives|provides)\b"
     r"|\ball (?:the )?(?:requested |required )?(?:information|parts?) (?:is|are) "
     r"(?:present|provided|available|covered|answered)\b",

@@ -282,10 +282,11 @@ def test_numbers_from_sources_question_and_shown_calculations_pass():
     assert not result.abstained, result.detail
 
 
-def test_a_note_saying_the_figure_can_be_calculated_is_not_a_gap():
+@pytest.mark.parametrize("verb", ["can", "must", "needs to"])
+def test_a_note_saying_the_figure_can_be_calculated_is_not_a_gap(verb):
     raw = (
         "France made up 41.2 / 69.8 = 0.59 of revenue [S1][S2].\n"
-        "Not covered by the documents: The exact share is not stated, but it can be "
+        f"Not covered by the documents: The exact share is not stated; it {verb} be "
         "calculated from the figures."
     )
     assert not validate_answer(raw, numbered_sources()).partial

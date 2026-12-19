@@ -265,6 +265,32 @@ def test_partial_answers_are_flagged_in_the_response(ctx):
 NUMBERS = ["Shop A sells 120 units per year.", "Shop B sells 85 units per year."]
 
 
+def test_an_answer_that_corrects_itself_gets_one_retry_for_a_consistent_answer(ctx):
+    client, _, llm = ctx
+    doc = upload(client, NUMBERS)
+    replies = iter(
+        [
+            "Shop A sells 85 units [S1].\n\nCorrection: Shop A sells 120 units [S1].",
+            "Shop A sells 120 units [S1].",
+        ]
+    )
+    llm.reply = lambda _messages: next(replies)
+
+    body = ask(client, "How many units does shop A sell?", [doc]).json()
+
+    assert body["answer"] == "Shop A sells 120 units [S1]."
+    assert len(llm.calls) == 2
+    assert "final, checked result in your first sentence" in llm.calls[1][-1]["content"]
+
+
+def test_a_consistent_answer_is_not_retried(ctx):
+    client, _, llm = ctx
+    doc = upload(client, NUMBERS)
+    llm.reply = "Shop A sells 120 units; the wait time is short [S1]."
+    ask(client, "How many units does shop A sell?", [doc])
+    assert len(llm.calls) == 1
+
+
 def test_wrong_hand_written_sum_gets_one_retry_with_the_problem_named(ctx):
     client, _, llm = ctx
     doc = upload(client, NUMBERS)

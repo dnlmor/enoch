@@ -759,3 +759,28 @@ as the highest month while listing June = 1,905 in its own reasoning. The arithm
 check passed because 1,720 − 1,240 = 480 is correct: the check verifies calculations,
 not the premise they start from. Same weakness as `jd-02`, `br-02` (picking the top
 item in a list of numbers).
+
+### ob-04 follow-up: answers that correct themselves (2026-12-19)
+
+Three seeds (`ob04-s1`…`s3`): the **direct answer was wrong in 3/3** ("May, 1,720,
++480"); seeds 2 and 3 corrected themselves further down ("Wait, checking again: June =
+1905", "Correction: June…") and were scored correct because "June" and "665" appeared
+somewhere in the text. Two changes (Daniel, 2026-12-19):
+
+- **Scoring:** reasoning items, like judgement items, count key facts only in the direct
+  answer (before "Reasoning:").
+- **Self-correction retry:** an answer that changes its result midway ("Wait, …",
+  "Correction:", "my previous answer was incorrect", "let me correct", "checking again",
+  "on second thought") gets the single retry, asked to give the checked result first and
+  stay consistent. Still self-correcting after the retry: kept (its facts passed every
+  check) and logged. Reported as "Answers retried after correcting themselves midway".
+  Seen in 5 of 382 answers since 17 December (ob-04 ×2, rs-05, jd-02, jd-08). It cannot
+  catch a wrong maximum stated without a correction (seed 1, run `9b2`).
+
+Run `selfcorr` (`--only ob- rs- jd-`, 35 items): **34/35 outcomes**; reasoning facts 100%
+under the stricter scoring; ob-04 correct (June, +665) with no retry needed; no
+self-correction retries triggered. Misses: rs-10 marked partial by a note saying the 2026
+figure "must be calculated" → the note rule now also accepts "must / has to / needs to be
+calculated" (it already accepted "can be calculated"). jd-02 (refused the MVP this time)
+and jd-08 (first sentence 35%, reasoning says 40 is larger: a contradiction with no
+marker) stay known limits.

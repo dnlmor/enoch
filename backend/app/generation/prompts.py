@@ -262,3 +262,32 @@ def repair_request(problem: str) -> str:
         "the example in rule 7, and do not write the result yourself. Answer the question "
         "directly; do not mention this instruction or any earlier answer."
     )
+
+
+# The model changing its result partway through an answer ("Wait, ...", "Correction:"):
+# the first statement is then wrong while later text says otherwise (ob-04 in 9b-2:
+# "May had the most swims" above "Correction: June had the most swims").
+_SELF_CORRECTION = re.compile(
+    r"(?:^|[.!?]\s+|\n)\s*wait\b\s*[,.:!]"
+    r"|\bcorrection\s*:"
+    r"|\bmy (?:previous|earlier|first) answer (?:was|is) (?:incorrect|wrong)"
+    r"|\blet me correct\b"
+    r"|\bchecking again\b"
+    r"|\bon second thought\b",
+    re.IGNORECASE,
+)
+
+
+def contradicts_itself(text: str) -> bool:
+    """True when the answer corrects its own earlier statement."""
+    return bool(_SELF_CORRECTION.search(text))
+
+
+def self_correction_request() -> str:
+    """Instruction for one more try after an answer that corrected itself midway."""
+    return (
+        "Important: check every value in the sources before you write. Give the final, "
+        "checked result in your first sentence, and keep the whole answer consistent with "
+        "it. Answer the question directly; do not mention this instruction or any earlier "
+        "answer."
+    )

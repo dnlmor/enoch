@@ -33,10 +33,12 @@ from app.generation.prompts import (
     ABSTENTION_MESSAGE,
     Source,
     build_messages,
+    contradicts_itself,
     mode_hint,
     repair_request,
     route_question,
     select_sources,
+    self_correction_request,
 )
 from app.ingestion.embedder import Embedder
 from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
@@ -72,6 +74,8 @@ class ChatResult:
     # The follow-up rewritten as a standalone question (rewrite mode), else None.
     standalone_question: str | None = None
     repaired: bool = False  # the model was asked once to fix its arithmetic
+    # The first answer corrected itself partway ("Wait, ...") and was asked again.
+    self_corrected: bool = False
     abstention_detail: str | None = None  # what exactly failed a check (not sent to users)
     mode: str = "lookup"  # how the question was routed (lookup, judgement, brainstorm, ...)
     truncated: bool = False  # the model's answer stopped at the token limit
@@ -243,6 +247,7 @@ def _grounded_answer(
         not_covered=None,
         llm_timings=None,
         repaired=False,
+        self_corrected=False,
         detail=None,
         dropped_sentences=0,
         truncated=False,
@@ -255,6 +260,7 @@ def _grounded_answer(
             judgement_facts_dropped=judgement_dropped,
             judgement_table=judgement_table,
             repaired=repaired,
+            self_corrected=self_corrected,
             abstention_detail=detail,
             dropped_sentences=dropped_sentences,
             answer=answer,
@@ -330,21 +336,26 @@ def _grounded_answer(
     )
     validated = validate_answer(response.text, sources, question=grounding)
     repaired = False
-    if validated.reason in REPAIRABLE:
+    self_corrected = False
+    if validated.reason not in REPAIRABLE and not validated.abstained:
+        self_corrected = contradicts_itself(response.text)
+    if validated.reason in REPAIRABLE or self_corrected:
         # One more try with the problem named (e.g. a sum done by hand and done wrong).
         # The same prompt plus a short note, so the context does not grow; the new
         # answer goes through every check again.
-        logger.info(
-            "Retrying once after a failed check (%s): %s", validated.reason, validated.detail
-        )
+        # An answer that changes its result midway gets the same single retry, asked to
+        # give the checked result first (at most one retry per answer either way).
+        if self_corrected:
+            logger.info("Retrying once: the answer corrected itself partway through")
+            note = self_correction_request()
+        else:
+            logger.info(
+                "Retrying once after a failed check (%s): %s", validated.reason, validated.detail
+            )
+            note = repair_request(validated.detail or validated.reason)
         retry = [
             *messages[:-1],
-            {
-                **messages[-1],
-                "content": messages[-1]["content"]
-                + "\n\n"
-                + repair_request(validated.detail or validated.reason),
-            },
+            {**messages[-1], "content": messages[-1]["content"] + "\n\n" + note},
         ]
         response = llm.chat(retry, options)
         # Last attempt: sentences with unsupported numbers or wrong arithmetic are
@@ -353,6 +364,10 @@ def _grounded_answer(
             response.text, sources, question=grounding, drop_unsupported=True
         )
         repaired = True
+        if self_corrected and contradicts_itself(response.text):
+            # Kept (its facts passed every check) but logged: the reader may see two
+            # results; the eval scores only the direct answer.
+            logger.warning("Answer still corrects itself after the retry")
 
     if validated.abstained and validated.reason != "model_abstained":
         _log_rejection(validated.reason, sources, response.text, log_model_output)
@@ -391,6 +406,7 @@ def _grounded_answer(
         partial=partial,
         not_covered=validated.not_covered,
         repaired=repaired,
+        self_corrected=self_corrected,
         truncated=response.truncated,
         detail=validated.detail,
         dropped_sentences=validated.dropped_sentences,

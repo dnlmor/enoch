@@ -213,3 +213,13 @@ def test_slides_are_labelled_as_slides_in_the_prompt():
     assert 'location="slides 5, 6"' in render_source(Source("S1", hit))
     pdf = ChunkHit(uuid4(), uuid4(), "report.pdf", 0, [2], "Revenue", 0.2)
     assert 'location="page 2"' in render_source(Source("S1", pdf))
+
+
+def test_self_corrections_are_recognised_but_ordinary_wording_is_not():
+    from app.generation.prompts import contradicts_itself
+
+    assert contradicts_itself("May had the most [S1]. Wait, checking: June = 1905.")
+    assert contradicts_itself("Answer: May.\n\nCorrection: June had the most [S1].")
+    assert contradicts_itself("My previous answer was incorrect based on a misreading.")
+    assert not contradicts_itself("Visitors wait about 10 minutes at the pool [S1].")
+    assert not contradicts_itself("The wait time fell to 4 minutes, a correction of the trend.")

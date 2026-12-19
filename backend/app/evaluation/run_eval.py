@@ -122,7 +122,8 @@ class ItemResult:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
-    repaired: bool = False  # the model got a second try after a failed arithmetic check
+    repaired: bool = False  # the model got a second try (failed check or self-correction)
+    self_corrected: bool = False  # the first answer corrected itself partway through
     abstention_detail: str | None = None  # what failed a check, e.g. which number
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
     mode: str | None = None  # how the router classified the question
@@ -502,6 +503,7 @@ def _run_item(
     result.judgement_table = chat.judgement_table
     result.expected_mode = item.expected_mode
     result.repaired = chat.repaired
+    result.self_corrected = chat.self_corrected
     result.abstention_detail = chat.abstention_detail
     result.dropped_sentences = chat.dropped_sentences
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
@@ -522,9 +524,11 @@ def _run_item(
 
 
 def _scored_text(item: Item, answer: str) -> str:
-    """For judgement questions the verdict must be in the direct answer: a reasoning
-    section that lists every option (40%, 35%, 25%) must not rescue a wrong verdict."""
-    if item.type == "judgement":
+    """For judgement and reasoning questions the key facts must be in the direct answer:
+    a reasoning section that lists every option (40%, 35%, 25%) must not rescue a wrong
+    verdict, and a later "Correction:" must not rescue a wrong first result (ob-04, 9b-2:
+    "May, +480" scored correct because "June" and "665" came further down)."""
+    if item.type in ("judgement", "reasoning"):
         return answer.split(REASONING_HEADING, 1)[0]
     return answer
 
@@ -571,7 +575,13 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "forbidden_fact_rate": _rate(
                     [r for r in generated if not r.error], lambda r: bool(r.forbidden_found)
                 ),
-                "retry_rate": _rate([r for r in generated if not r.error], lambda r: r.repaired),
+                "retry_rate": _rate(
+                    [r for r in generated if not r.error],
+                    lambda r: r.repaired and not r.self_corrected,
+                ),
+                "self_correction_rate": _rate(
+                    [r for r in generated if not r.error], lambda r: r.self_corrected
+                ),
                 "beyond_given": _rate(
                     [r for r in generated if r.general_knowledge and not r.error],
                     lambda r: bool(r.beyond_documents),
@@ -673,6 +683,7 @@ PCT_KEYS = [
     ("partial_detected", "Partial questions flagged partial"),
     ("forbidden_fact_rate", "Answers using a forbidden fact"),
     ("retry_rate", "Answers retried after a failed arithmetic check"),
+    ("self_correction_rate", "Answers retried after correcting themselves midway"),
     ("routing_accuracy", "Questions routed to the expected mode"),
     ("beyond_given", "'Beyond your documents' given, when asked"),
 ]
