@@ -8,11 +8,10 @@ sends it once, and prints the description, what it got right, and the timing.
 
 import base64
 import io
-import json
 import sys
 import time
-import urllib.request
 
+import httpx2
 from PIL import Image, ImageDraw, ImageFont
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "qwen3.5:9b"
@@ -49,18 +48,14 @@ body = {
         }
     ],
 }
-req = urllib.request.Request(
-    "http://127.0.0.1:11434/api/chat",
-    data=json.dumps(body).encode(),
-    headers={"Content-Type": "application/json"},
-)
 start = time.monotonic()
-try:
-    with urllib.request.urlopen(req, timeout=600) as resp:
-        reply = json.load(resp)
-except urllib.error.HTTPError as exc:
-    print("Ollama refused the request:", exc.code, exc.read().decode()[:500])
+# Same HTTP client as the app's Ollama client; the address is fixed to local Ollama.
+with httpx2.Client(base_url="http://127.0.0.1:11434", timeout=600) as client:
+    response = client.post("/api/chat", json=body)
+if response.status_code >= 400:
+    print("Ollama refused the request:", response.status_code, response.text[:500])
     sys.exit(1)
+reply = response.json()
 seconds = time.monotonic() - start
 text = reply.get("message", {}).get("content", "")
 print(f"Model: {MODEL}\nSeconds: {seconds:.1f}\nPrompt tokens: {reply.get('prompt_eval_count')}")
