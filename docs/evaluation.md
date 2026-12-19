@@ -686,3 +686,31 @@ tables, images and charts (no video).
 
 Not tested separately: decks exported to PDF (the slide-style MKT-512 lecture PDF already
 behaves like one); a slide that is only a picture has no text until 9b.
+
+## Milestone 9b-1: tables, charts and SmartArt in slides (read exactly, no model)
+
+- **Tables:** "Table:", then one line per row, cells joined by " | ".
+- **Charts:** read from the chart's own data in the file, not from its picture:
+  "Chart: title", then one line per series (`category = value`). Values stored as
+  fractions with a percent format are written as percentages ("45 percent", not 0.45).
+  Values come from the cache saved in the file (charts linked to an outside workbook
+  give the values from when the deck was last saved).
+- **SmartArt:** the diagram's text from its data part, in the diagram's order (XML
+  parsed with entity resolution and network access off). The test diagram is built by
+  hand; a SmartArt saved by PowerPoint is still to be checked with a real deck.
+- **Pictures:** not read yet (9b-2).
+- **Benchmark:** a second synthetic deck (`harbour-swim-results-review-2026.pptx`) whose
+  facts are only inside a table, a column chart, a SmartArt diagram and a pie chart;
+  `ob-01`…`ob-07` (one must refuse: a month outside the chart) → 117 items.
+
+### Answers (2026-12-19, qwen3.5:9b, `--only ob- sl-`, run `9b1`)
+
+| | |
+|---|---|
+| Correct outcome | 14/14 (`ob-` 7/7, `sl-` 7/7: no 9a regression) |
+| Fact recall | 100% |
+| Citation precision | 100% |
+| Strict recall@5 | 100% (MRR 96%) |
+| Chart arithmetic (`ob-04`: June 1,905 − January 1,240 = 665) | correct |
+| Month outside the chart refused (`ob-07`) | yes |
+| Median total time | 6.7 s |

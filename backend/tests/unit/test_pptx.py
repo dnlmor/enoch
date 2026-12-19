@@ -1,5 +1,6 @@
-"""PowerPoint (.pptx) support, Milestone 9a: slide text in reading order, speaker notes,
-hidden slides skipped, real slide numbers, and archive checks before parsing."""
+"""PowerPoint (.pptx) support. Milestone 9a: slide text in reading order, speaker notes,
+hidden slides skipped, real slide numbers, and archive checks before parsing. Milestone 9b:
+tables, chart data and SmartArt text read exactly, without a model."""
 
 import io
 import zipfile
@@ -8,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.errors import InvalidPptxError, UnsupportedFileTypeError
-from app.evaluation.synthetic_pptx import deck_pptx
+from app.evaluation.synthetic_pptx import deck_pptx, results_deck_pptx
 from app.ingestion import validation
 from app.ingestion.pptx_parser import InvalidPptxDocument, parse_pptx
 from app.ingestion.validation import validate_upload
@@ -52,6 +53,41 @@ def test_speaker_notes_follow_the_slide_text(deck):
     coaching = {p.page_number: p.text for p in parse_pptx(deck).pages}[6]
     assert coaching.startswith("Coaching team\nThree assistant coaches")
     assert "Speaker notes: Head coach Lina Moreau" in coaching
+
+
+@pytest.fixture(scope="module")
+def results_slides():
+    return {p.page_number: p.text for p in parse_pptx(results_deck_pptx()).pages}
+
+
+def test_a_table_is_read_row_by_row_with_every_cell(results_slides):
+    lines = results_slides[2].split("\n")
+    assert lines[:3] == [
+        "County championships: best results",
+        "Table:",
+        "Event | Swimmer | Time | Place",
+    ]
+    assert "200 m backstroke | Nora Field | 2:21.65 | 3rd" in lines
+
+
+def test_a_chart_is_read_from_its_data_not_its_picture(results_slides):
+    lines = results_slides[3].split("\n")
+    assert lines[1] == "Chart: Swims per month, first half of 2026"
+    assert lines[2] == (
+        "Swims per month: January = 1240; February = 1310; March = 1580; "
+        "April = 1455; May = 1720; June = 1905"
+    )
+
+
+def test_percent_formatted_chart_values_are_written_as_percentages(results_slides):
+    assert "Lane hire = 45 percent" in results_slides[5]
+    assert "0.45" not in results_slides[5]
+
+
+def test_smartart_text_is_read_in_the_diagram_order(results_slides):
+    assert results_slides[4].split("\n")[1] == (
+        "Diagram: Splash group; Development squad; Performance squad; Regional team"
+    )
 
 
 def test_a_broken_file_is_reported_as_invalid():
