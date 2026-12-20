@@ -1,22 +1,41 @@
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/instrument-sans';
 @import 'tailwindcss';
 
+/*
+ * Theme "Paper and ink" (2026-12-20): warm paper surfaces, deep teal accent,
+ * Instrument Sans. The zinc scale is redefined as warm greys so every existing
+ * zinc-* class follows the theme without touching component code.
+ */
 @theme {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --color-accent: #6e56cf;
-  --color-accent-hover: #5b45b8;
-  --color-accent-soft: #f3f0fc;
-  --color-accent-line: #d9d1f5;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #fbfaf7;
+
+  --color-zinc-50: #f6f3ed;
+  --color-zinc-100: #efebe3;
+  --color-zinc-200: #e4ded3;
+  --color-zinc-300: #d3cbbe;
+  --color-zinc-400: #a09891;
+  --color-zinc-500: #6f6862;
+  --color-zinc-600: #57534e;
+  --color-zinc-700: #44403c;
+  --color-zinc-800: #292524;
+  --color-zinc-900: #1c1917;
+  --color-zinc-950: #0c0a09;
+
+  --color-accent: #0f766e;
+  --color-accent-hover: #0b5c55;
+  --color-accent-soft: #e7f3f0;
+  --color-accent-line: #b7dbd3;
 }
 
 @layer base {
   html {
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
-    font-feature-settings: 'ss01', 'cv11';
   }
   body {
-    @apply bg-white text-zinc-900;
+    @apply bg-paper text-zinc-900;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);

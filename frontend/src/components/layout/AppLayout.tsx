@@ -14,7 +14,7 @@ interface AppLayoutProps {
 export function AppLayout({ sidebar, rail, railOpen, onCloseRail, children }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   return (
-    <div className="flex h-screen flex-col bg-white text-zinc-900">
+    <div className="flex h-screen flex-col bg-paper text-zinc-900">
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-zinc-200 px-3">
         <div className="flex items-center gap-2">
           <button
