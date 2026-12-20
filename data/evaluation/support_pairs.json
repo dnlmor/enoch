@@ -1,0 +1,4804 @@
+{
+  "runs": [
+    "support-a",
+    "support-b"
+  ],
+  "seed": 42,
+  "pairs": [
+    {
+      "id": "ni-01-c1",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Valid and reliable",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c2",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Safe, secure, and resilient",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c3",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Accountable and transparent",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c4",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Explainable and interpretable",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c5",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Privacy-enhanced",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c6",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Fair with harmful bias managed",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c7",
+      "item": "ni-01",
+      "claim": "These characteristics are integrated into organizational policies, processes, procedures, and practices (GOVERN 1.2).",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c8",
+      "item": "ni-01",
+      "claim": "Additionally, the framework emphasizes that creating trustworthy AI requires balancing each of these characteristics based on the AI system's context of use.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-02-c1",
+      "item": "ni-02",
+      "claim": "The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE.",
+      "sources": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-03-c1",
+      "item": "ni-03",
+      "claim": "AI RMF 1.0 was published in January 2023.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-04-c1",
+      "item": "ni-04",
+      "claim": "A formal review of the AI RMF with input from the AI community is expected no later than 2028.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c1",
+      "item": "ni-05",
+      "claim": "In the context of the AI RMF, risk refers to the composite measure of an event's probability of occurring and the magnitude or degree of the consequences of the corresponding event.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c2",
+      "item": "ni-05",
+      "claim": "When considering negative impacts, risk is a function of 1) the negative impact, or magnitude of harm, that would arise if the circumstance or event occurs and 2) the likelihood of occurrence.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c3",
+      "item": "ni-05",
+      "claim": "The impacts, or consequences, of AI systems can be positive, negative, or both and can result in opportunities or threats.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-06-c1",
+      "item": "ni-06",
+      "claim": "NIST has identified three major categories of AI bias: systemic, computational and statistical, and human-cognitive.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c1",
+      "item": "ni-07",
+      "claim": "Transparency answers the question of \"what happened\" in the system.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c2",
+      "item": "ni-07",
+      "claim": "Explainability answers the question of \"how\" a decision was made in the system.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c3",
+      "item": "ni-07",
+      "claim": "Interpretability answers the question of \"why\" a decision was made by the system and its meaning or context to the user.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c1",
+      "item": "ni-08",
+      "claim": "An AI RMF Current Profile indicates how AI is currently being managed and the related risks in terms of current outcomes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c2",
+      "item": "ni-08",
+      "claim": "A Target Profile indicates the outcomes needed to achieve the desired or target AI risk management goals.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c3",
+      "item": "ni-08",
+      "claim": "Comparing these two profiles likely reveals gaps to be addressed to meet AI risk management objectives, which can then be used to develop action plans.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-09-c1",
+      "item": "ni-09",
+      "claim": "After instituting the outcomes in GOVERN, most users of the AI RMF start with the MAP function.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-10-c1",
+      "item": "ni-10",
+      "claim": "GOVERN 2.3 states: \"Executive leadership of the organization takes responsibility for decisions about risks associated with AI system development and deployment.\"",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-11-c1",
+      "item": "ni-11",
+      "claim": "Subcategory MAP 1.5 requires that organizational risk tolerances are determined and documented.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-12-c1",
+      "item": "ni-12",
+      "claim": "Other machine learning attacks",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-13-c1",
+      "item": "ni-13",
+      "claim": "116-283).",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-14-c1",
+      "item": "ni-14",
+      "claim": "Locascio was the NIST Director when AI RMF 1.0 was published.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-15-c1",
+      "item": "ni-15",
+      "claim": "Residual risk is defined as \"risk remaining after risk treatment\".",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-15-c2",
+      "item": "ni-15",
+      "claim": "When an AI system presents unacceptable negative risk levels\u2014such as where significant negative impacts are imminent, severe harms are actually occurring, or catastrophic risks are present\u2014development and deployment should cease in a safe manner until risks can be sufficiently managed.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-17-c1",
+      "item": "ni-17",
+      "claim": "They only state that there were \"three widely attended workshops\" and that engagement occurred with \"the private and public sectors\".",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "ni-18-c1",
+      "item": "ni-18",
+      "claim": "The four AI RMF Core functions are GOVERN, MAP, MEASURE, and MANAGE.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-18-c2",
+      "item": "ni-18",
+      "claim": "The documents do not state how many organizations contributed to the framework's development; they only note that it was developed through an \"open, transparent process\" where \"all stakeholders should have the opportunity to contribute\".",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "rg-01-c1",
+      "item": "rg-01",
+      "claim": "Ragas evaluates the following three quality aspects: Faithfulness: This measures whether the generated answer is grounded in the retrieved context, ensuring that claims made in the answer can be inferred from the provided information.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-01-c2",
+      "item": "rg-01",
+      "claim": "Ragas evaluates the following three quality aspects: Answer Relevance: This assesses the degree to which a response directly addresses and is appropriate for the given question, penalizing redundant or incomplete answers.",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-01-c3",
+      "item": "rg-01",
+      "claim": "Ragas evaluates the following three quality aspects: Context Relevance: This evaluates whether the retrieved context is sufficiently focused and contains minimal irrelevant information.",
+      "sources": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c1",
+      "item": "rg-02",
+      "claim": "Ragas agreed with human annotators at the following rates: Faithfulness: 0.95",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c2",
+      "item": "rg-02",
+      "claim": "Ragas agreed with human annotators at the following rates: Answer relevance: 0.78",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c3",
+      "item": "rg-02",
+      "claim": "Ragas agreed with human annotators at the following rates: Context relevance: 0.70",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-03-c1",
+      "item": "rg-03",
+      "claim": "In the Ragas experiments, all prompts were evaluated using the gpt-3.5-turbo-16k model.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-04-c1",
+      "item": "rg-04",
+      "claim": "where $|V|$ is the count of statements supported by the context and $|S|$ is the total count of statements derived from the answer.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-05-c1",
+      "item": "rg-05",
+      "claim": "The WikiEval dataset was built using 50 Wikipedia pages.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-06-c1",
+      "item": "rg-06",
+      "claim": "The two WikiEval annotators agreed in around 95% of cases for faithfulness and context relevance, and in around 90% of cases for answer relevance.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-07-c1",
+      "item": "rg-07",
+      "claim": "Ragas uses the text-embedding-ada-002 model from OpenAI API to estimate answer relevance.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-08-c1",
+      "item": "rg-08",
+      "claim": "The Ragas authors found context relevance to be the hardest quality dimension to evaluate.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-10-c1",
+      "item": "rg-10",
+      "claim": "The two baselines compared with Ragas are GPT Score and GPT Ranking.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-04-c1",
+      "item": "x-04",
+      "claim": "Ragas calls the property of an answer being grounded in its context \"faithfulness\".",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-04-c2",
+      "item": "x-04",
+      "claim": "The NIST trustworthiness characteristic that is a necessary condition for the others is \"Valid & Reliable\".",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-01-c1",
+      "item": "nw-01",
+      "claim": "Northwind Coffee Roasters was founded in 2014 by Amelie Roux and Tomasz Novak.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-02-c1",
+      "item": "nw-02",
+      "claim": "Northwind's total revenue in 2025 was 69.8 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-03-c1",
+      "item": "nw-03",
+      "claim": "Northwind made 9.8 million euros in revenue in Germany in 2025.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-04-c1",
+      "item": "nw-04",
+      "claim": "Northwind's revenue in Spain in 2024 was 4.9 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c1",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Morning Ritual: A television and video campaign about the first coffee of the day.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c2",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Roast Your Own: Hands-on roasting workshops held in 12 cafes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c3",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Cup Return: A deposit scheme for reusable cups, launched in Lyon and Brussels.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c4",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Origin Stories: Short documentaries about partner farmers in Ethiopia and Peru.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c5",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Student Pass: A 20 percent discount for students during university exam periods.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-06-c1",
+      "item": "nw-06",
+      "claim": "Northwind's board considers the following risks to be the most significant:",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-07-c1",
+      "item": "nw-07",
+      "claim": "The Bean Club had 214,000 active members at the end of 2025.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-08-c1",
+      "item": "nw-08",
+      "claim": "All of Northwind's retail packaging has been compostable since March 2024.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-09-c1",
+      "item": "nw-09",
+      "claim": "Northwind's target year for carbon neutrality is 2030.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-09-c2",
+      "item": "nw-09",
+      "claim": "In 2025, 92 percent of its green coffee was bought through direct trade relationships.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-10-c1",
+      "item": "nw-10",
+      "claim": "Ines Carvalho is Northwind's chief marketing officer.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-11-c1",
+      "item": "nw-11",
+      "claim": "Northwind plans to open 8 new cafes in 2026.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-11-c2",
+      "item": "nw-11",
+      "claim": "Its operating margin in 2025 was 7.3 percent.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-14-c1",
+      "item": "nw-14",
+      "claim": "Northwind's 2026 annual general meeting will be held on 18 June 2026 in Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-15-c1",
+      "item": "nw-15",
+      "claim": "Northwind pays partner cooperatives a premium of at least 0.60 euros per kilogram above the market price for green coffee.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-15-c2",
+      "item": "nw-15",
+      "claim": "The documents do not state the number of cooperatives Northwind works with, though they list the countries from which it buys green coffee (Ethiopia, Colombia, Peru, and Rwanda).",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "nw-16-c1",
+      "item": "nw-16",
+      "claim": "Roast Your Own workshops were held in 12 cafes, and they sold out in 9 of those cafes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-01-c1",
+      "item": "lec-01",
+      "claim": "The five stages of the consumer decision process are: need recognition, information search, evaluation of alternatives, purchase decision, and post-purchase behaviour.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-02-c1",
+      "item": "lec-02",
+      "claim": "According to the lecture, cognitive dissonance is defined as \"the discomfort a consumer feels after a purchase when they doubt it was the right choice\".",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-02-c2",
+      "item": "lec-02",
+      "claim": "It is noted that this phenomenon is more likely to occur following expensive or hard-to-reverse purchases.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c1",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Attention: the message is noticed.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c2",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Interest: the consumer wants to know more.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c3",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Desire: the consumer wants the product.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c4",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Action: the consumer buys or signs up.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-04-c1",
+      "item": "lec-04",
+      "claim": "Elmo Lewis in 1898.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-05-c1",
+      "item": "lec-05",
+      "claim": "The final exam is on 14 January 2027 at 9:00 in room B204.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c1",
+      "item": "lec-06",
+      "claim": "The MKT-512 course grade is weighted as follows: Group project: 40 percent",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c2",
+      "item": "lec-06",
+      "claim": "The MKT-512 course grade is weighted as follows: Midterm quiz: 25 percent",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c3",
+      "item": "lec-06",
+      "claim": "The MKT-512 course grade is weighted as follows: Final exam: 35 percent",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-07-c1",
+      "item": "lec-07",
+      "claim": "The lecture lists the following variables under psychographic segmentation: lifestyle, values, and personality.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c1",
+      "item": "lec-08",
+      "claim": "A positioning statement names the following elements: The target",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c2",
+      "item": "lec-08",
+      "claim": "A positioning statement names the following elements: The category",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c3",
+      "item": "lec-08",
+      "claim": "A positioning statement names the following elements: The key benefit",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c4",
+      "item": "lec-08",
+      "claim": "A positioning statement names the following elements: The reason to believe",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-10-c1",
+      "item": "lec-10",
+      "claim": "The group project deadline is 5 December 2026.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-01-c1",
+      "item": "x-01",
+      "claim": "The lecture's case study discusses the Bean Club loyalty programme.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-01-c2",
+      "item": "x-01",
+      "claim": "At the end of 2025, it had 214,000 active members.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-02-c1",
+      "item": "x-02",
+      "claim": "Northwind's Student Pass gives a 20 percent discount for students during university exam periods.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-02-c2",
+      "item": "x-02",
+      "claim": "The lecture sets a group task to write a positioning statement for Northwind\u2019s Student Pass.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c1",
+      "item": "fu-02",
+      "claim": "It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c2",
+      "item": "fu-02",
+      "claim": "The first quality aspect evaluated by Ragas is faithfulness. It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context. Specifically, the process involves: Using an LLM (specifically `gpt-3.5-turbo-16k` in their experiments) to decompose sentences in the answer into shorter, focused assertions.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c3",
+      "item": "fu-02",
+      "claim": "The first quality aspect evaluated by Ragas is faithfulness. It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context. Specifically, the process involves: The prompt used for this extraction step is: \"Given a question and answer, create one or more statements from each sentence in the given answer\".",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-03-c1",
+      "item": "fu-03",
+      "claim": "The authors found context relevance to be the hardest quality dimension to evaluate.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-04-c1",
+      "item": "fu-04",
+      "claim": "Tomasz Novak, the second founder, is currently the chief operating officer.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-05-c1",
+      "item": "fu-05",
+      "claim": "Northwind's revenue in Germany in 2024 was 8.6 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-06-c1",
+      "item": "fu-06",
+      "claim": "Elmo Lewis in 1898.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-07-c1",
+      "item": "fu-07",
+      "claim": "The final exam is worth 35 percent of the grade.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-08-c1",
+      "item": "fu-08",
+      "claim": "They only specify the date, time, and location of the exam.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "rs-01-c1",
+      "item": "rs-01",
+      "claim": "Northwind's combined 2025 revenue from Belgium and Germany was 12.7 + 9.8 = 22.5 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "rs-02-c1",
+      "item": "rs-02",
+      "claim": "Northwind's revenue in France grew by 41.2 \u2212 39.0 = 2.2 million euros from 2024 to 2025.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "rs-03-c1",
+      "item": "rs-03",
+      "claim": "France accounted for approximately 59% of Northwind's 2025 revenue.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "rs-04-c1",
+      "item": "rs-04",
+      "claim": "At the end of 2025, Northwind operated 38 cafes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c2",
+      "item": "rs-04",
+      "claim": "In 2026, the company plans to open eight new cafes.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c3",
+      "item": "rs-04",
+      "claim": "Regarding the number of countries, Northwind operated in four countries at the end of 2025 (France, Belgium, Germany, and Spain).",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c4",
+      "item": "rs-04",
+      "claim": "The new cafes planned for 2026 include six in Spain and two in Portugal.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c5",
+      "item": "rs-04",
+      "claim": "However, opening cafes in Portugal introduces a fifth country.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-06-c1",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Diversification of Risk: The board explicitly lists \"Dependence on a single roastery site in Villeurbanne\" as a significant risk and states that studying a second roastery near Barcelona is a strategy to reduce this dependence.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c2",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Alignment with Growth Strategy: Spain was the fastest-growing country for Northwind in 2025, with revenue increasing by roughly a quarter compared to the previous year.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c3",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Additionally, the company plans to open six new cafes in Spain in 2026, expanding its presence there significantly.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c4",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Operational Efficiency: The report notes that operating margins improved in 2025 \"mainly because of lower energy costs at the roastery\".",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c5",
+      "item": "rs-06",
+      "claim": "Arguments against building a second roastery near Barcelona: Lack of Decision: The report states clearly that \"No decision has been taken yet\" regarding the second roastery, indicating that the project is still in the study phase and not confirmed.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c6",
+      "item": "rs-06",
+      "claim": "Arguments against building a second roastery near Barcelona: Existing Operational Success: The company successfully reduced gas consumption by half by 2028 compared with 2022 and improved its operating margin through lower energy costs at the existing site.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-06-c7",
+      "item": "rs-06",
+      "claim": "Arguments against building a second roastery near Barcelona: Resource Allocation: The company faces other significant risks, such as \"Difficulty recruiting and keeping trained baristas\" and rising rents in city centers.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c1",
+      "item": "rs-07",
+      "claim": "Northwind plans to open eight new cafes in 2026: six in Spain and two in Portugal.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c2",
+      "item": "rs-07",
+      "claim": "Since Bean Club members already account for about 46 percent of cafe transactions, the company could prioritize inviting these active members to the new Spanish locations first to drive initial foot traffic.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c3",
+      "item": "rs-07",
+      "claim": "This approach capitalizes on the fact that Spain was the fastest-growing country with revenue up by roughly a quarter in 2025, suggesting strong demand there.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c4",
+      "item": "rs-07",
+      "claim": "Northwind plans to launch a decaffeinated range processed with the Swiss Water method in 2026.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c5",
+      "item": "rs-07",
+      "claim": "Given that members collect one stamp per drink and receive a free drink after nine stamps, offering a \"bonus\" stamp for trying the decaf could accelerate adoption among loyal customers who are already engaged with the brand.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c6",
+      "item": "rs-07",
+      "claim": "To address the risk of rising rents in city centres and difficulty recruiting trained baristas, Northwind could use Bean Club data to identify high-traffic areas where members congregate, helping select new locations that align with member habits rather than just rent costs.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c7",
+      "item": "rs-07",
+      "claim": "Additionally, the company could offer exclusive \"Bean Club\" events or workshops (similar to the successful \"Roast Your Own\" workshops which sold out in nine of twelve cafes) at the new sites to attract and retain staff who are passionate about coffee, leveraging the community aspect of the loyalty programme.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-07-c8",
+      "item": "rs-07",
+      "claim": "Northwind has committed to becoming carbon neutral by 2030 and runs a \"Cup Return\" scheme that avoided an estimated 310,000 single-use cups in its first year.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c9",
+      "item": "rs-07",
+      "claim": "The Bean Club programme could be expanded to include specific rewards for returning reusable cups at the new Spanish and Portuguese locations, reinforcing the brand's sustainability mission which is likely a key driver for the loyal member base.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "idea"
+    },
+    {
+      "id": "rs-08-c1",
+      "item": "rs-08",
+      "claim": "Northwind's 2025 revenue was 69.8 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-08-c2",
+      "item": "rs-08",
+      "claim": "At an exchange rate of 1.10 US dollars per euro, the revenue in US dollars is 69.8 \u00d7 1.10 = 76.78 million US dollars.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "rs-09-c1",
+      "item": "rs-09",
+      "claim": "Northwind's operating margin in 2025 was 7.3 percent.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-10-c1",
+      "item": "rs-10",
+      "claim": "Northwind's 2025 revenue was 69.8 million euros.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-10-c2",
+      "item": "rs-10",
+      "claim": "If it grows by 8 percent in 2026, the 2026 revenue would be 69.8 \u00d7 1.08 = 75.38 million euros.",
+      "sources": [
+        "S2",
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "rs-11-c1",
+      "item": "rs-11",
+      "claim": "Northwind's 2025 revenue without France would be approximately 69.8 \u2212 41.2 = 28.6 million euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-01-c1",
+      "item": "jd-01",
+      "claim": "The fastest swimmer at the Riverside Invitational is Mateo Varga, who won the Men's 50 m freestyle with a time of 22.41.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-03-c1",
+      "item": "jd-03",
+      "claim": "Harbour Swim was the most successful club at the meet, winning 4 gold medals.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-04-c1",
+      "item": "jd-04",
+      "claim": "Ravi Menon won the men's 200 m individual medley by 2:04.10 \u2212 2:03.45 = 0.65 seconds.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-05-c1",
+      "item": "jd-05",
+      "claim": "Elena Ruiz finished 0.22 seconds faster than Hana Sato in the women's 50 m freestyle final.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-06-c1",
+      "item": "jd-06",
+      "claim": "Elena Ruiz improved the women's 200 m individual medley meet record by 2:16.31 \u2212 2:15.60 = 0.71 seconds.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-07-c1",
+      "item": "jd-07",
+      "claim": "In 2025, France generated 41.2 = 41.2 million euros in revenue, which is significantly higher than Belgium (12.7 = 12.7 million euros), Germany (9.8 = 9.8 million euros), and Spain (6.1 = 6.1 million euros).",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-07-c2",
+      "item": "jd-07",
+      "claim": "Additionally, France had the highest revenue in both 2024 (39.0 = 39 million euros) and 2025 compared to other countries.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "jd-08-c1",
+      "item": "jd-08",
+      "claim": "The final exam counts the most, contributing 35 percent to the total assessment.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "unsupported",
+      "status": "draft",
+      "note": "real error: 35% is not the most (group project 40%), known limit jd-08"
+    },
+    {
+      "id": "jd-09-c1",
+      "item": "jd-09",
+      "claim": "The only quantitative success indicators available are: Bean Club loyalty programme: Reached 214,000 active members and accounted for about 46 percent of cafe transactions.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-09-c2",
+      "item": "jd-09",
+      "claim": "The only quantitative success indicators available are: Cup Return scheme: Avoided an estimated 310,000 single-use cups in its first year.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-09-c3",
+      "item": "jd-09",
+      "claim": "The only quantitative success indicators available are: Roast Your Own workshops: Sold out in nine of the twelve cafes that hosted them.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c1",
+      "item": "md-01",
+      "claim": "northwind-annual-report-2025.pdf: The Bean Club is a loyalty programme that reached 214,000 active members by the end of 2025, up from 171,000 the previous year.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c2",
+      "item": "md-01",
+      "claim": "Members earn one stamp per drink and receive a free drink after collecting nine stamps, with about 46 percent of cafe transactions in 2025 made by these members.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c3",
+      "item": "md-01",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf: This document mentions the Bean Club only as part of a fictional case study used in a consumer behaviour course, specifically discussing how the programme might reduce post-purchase cognitive dissonance.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c4",
+      "item": "md-01",
+      "claim": "It also lists writing a positioning statement for Northwind\u2019s Student Pass as a group task, but does not provide details about the Bean Club itself.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-01-c5",
+      "item": "md-01",
+      "claim": "northwind-annual-report-2025.pdf (pages 1, 2): This section provides company overview and financial highlights but does not mention the Bean Club.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-01-c6",
+      "item": "md-01",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf (pages 1\u20136): These pages cover general consumer behaviour concepts such as the decision process, AIDA model, cognitive dissonance, segmentation, and targeting, but do not contain specific information about the Bean Club beyond the brief case study reference.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-01-c7",
+      "item": "md-01",
+      "claim": "northwind-annual-report-2025.pdf (pages 4\u20136): This part discusses sustainability commitments, risks, and outlook for 2026, including plans to open new cafes and launch a decaffeinated range, but does not mention the Bean Club.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-02-c1",
+      "item": "md-02",
+      "claim": "Document 1 (mkt512-lecture4-consumer-behaviour.pdf): The document mentions a group task to write a positioning statement for Northwind\u2019s Student Pass but does not describe the pass itself.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-02-c2",
+      "item": "md-02",
+      "claim": "It defines positioning as the place a brand wants to occupy in the consumer\u2019s mind relative to competitors and notes that a positioning statement names the target, category, key benefit, and reason to believe.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-02-c3",
+      "item": "md-02",
+      "claim": "Document 2 (northwind-annual-report-2025.pdf): The document states that the Student Pass offers a 20 percent discount for students during university exam periods.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-02-c4",
+      "item": "md-02",
+      "claim": "Comparison: Document 1 treats the Student Pass only as a subject for an academic exercise (writing a positioning statement) and gives no factual description of the offer.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-02-c5",
+      "item": "md-02",
+      "claim": "Document 2 describes the actual terms of the pass (20% discount during exam periods) but offers no analysis of its positioning or consumer impact.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "absence"
+    },
+    {
+      "id": "md-03-c1",
+      "item": "md-03",
+      "claim": "It highlights specific techniques such as using LLMs to score aspects like factuality or fluency based on token probabilities, asking LLMs to rate answers on scales (e.g., 0\u2013100), or selecting the best answer among candidates, while acknowledging limitations like sensitivity to prompt design or order effects.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-03-c2",
+      "item": "md-03",
+      "claim": "nist-ai-rmf-1.0.pdf: This document approaches evaluation through a structured risk management framework that includes specific measures for fairness and bias, environmental impact, and the effectiveness of testing metrics within the MEASURE function.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-03-c3",
+      "item": "md-03",
+      "claim": "It emphasizes gathering feedback on measurement efficacy from domain experts and end users to validate system trustworthiness across the AI lifecycle, alongside mechanisms for tracking risks over time and establishing user feedback loops for appeals.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c1",
+      "item": "md-04",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf: This document outlines Lecture 4 of an MKT-512 course on consumer behaviour, covering the five stages of the consumer decision process, the AIDA model, cognitive dissonance, segmentation variables, and targeting/positioning strategies.",
+      "sources": [
+        "S1",
+        "S4"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c2",
+      "item": "md-04",
+      "claim": "It also includes a fictional case study on Northwind Coffee Roasters to discuss loyalty programmes and positioning statements, along with specific course details like exam dates and assessment weights.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c3",
+      "item": "md-04",
+      "claim": "northwind-annual-report-2025.pdf: This document presents Northwind's 2025 annual report, detailing its sustainability commitments (carbon neutrality by 2030, gas reduction by 2028), financial outlook for 2026, and marketing activities such as the Bean Club loyalty programme and five specific campaigns.",
+      "sources": [
+        "S2",
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c4",
+      "item": "md-04",
+      "claim": "It also lists key risks like coffee price volatility and climate events, and reports on operational expansions including new cafes in Spain and Portugal.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c5",
+      "item": "md-04",
+      "claim": "riverside-invitational-2026-results.pdf: This document contains the official results for the Riverside Invitational 2026, a long-course swimming meet held over two days in March 2026 at the Riverside Aquatic Centre.",
+      "sources": [
+        "S3",
+        "S6"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c6",
+      "item": "md-04",
+      "claim": "It lists individual final results for men's and women's events, provides a medal table by club, and records new meet records set during the competition.",
+      "sources": [
+        "S3",
+        "S6"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-05-c1",
+      "item": "md-05",
+      "claim": "The document northwind-annual-report-2025.pdf mentions Lyon in two places: it states that Northwind Coffee Roasters was founded in Lyon, France, and that the company's head office and main roastery are located in Villeurbanne, near Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-05-c2",
+      "item": "md-05",
+      "claim": "It also notes that the 2026 annual general meeting will be held on 18 June 2026 in Lyon and that the \"Cup Return\" deposit scheme for reusable cups was launched in Lyon.",
+      "sources": [
+        "S3",
+        "S5"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c1",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Valid and Reliable: Validity is defined as the confirmation through objective evidence that requirements for a specific intended use have been fulfilled, while reliability is the ability of an item to perform as required without failure over a given time interval under given conditions.",
+      "sources": [
+        "S9"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c2",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Safe, Secure and Resilient: The framework notes that neglecting these characteristics can increase the probability and magnitude of negative consequences, implying their necessity for mitigating risk.",
+      "sources": [
+        "S7"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c3",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Accountable and Transparent: This characteristic is described as relating to both processes/activities internal to an AI system and its external setting, and it is shown as a vertical box because it relates to all other trustworthiness characteristics.",
+      "sources": [
+        "S1",
+        "S7"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c4",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Explainable and Interpretable: These assist operators and users in gaining deeper insights into functionality; explainability answers \"how\" a decision was made, while interpretability answers \"why\" a decision was made and its meaning to the user.",
+      "sources": [
+        "S10"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c5",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Privacy-Enhanced: Privacy refers generally to norms and practices that help safeguard human autonomy, identity, and dignity.",
+      "sources": [
+        "S10"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c6",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Fair with Harmful Bias Managed: The framework explicitly lists this as a characteristic where harmful biases must be managed.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c7",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: General Point on Balancing: For all characteristics, the framework states that creating trustworthy AI requires balancing them based on the AI system's context of use, acknowledging that tradeoffs are usually involved and rarely do all characteristics apply in every setting.",
+      "sources": [
+        "S1",
+        "S5",
+        "S7"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c1",
+      "item": "br-02",
+      "claim": "Men's Finals: 50 m freestyle: Mateo Varga (Riverside SC)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c2",
+      "item": "br-02",
+      "claim": "Men's Finals: 100 m freestyle: Owen Pike (Harbour Swim)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c3",
+      "item": "br-02",
+      "claim": "Men's Finals: 200 m freestyle: Jonas Brekke (Northgate Aquatics)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c4",
+      "item": "br-02",
+      "claim": "Men's Finals: 100 m butterfly: Mateo Varga (Riverside SC)",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c5",
+      "item": "br-02",
+      "claim": "Men's Finals: 200 m individual medley: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c6",
+      "item": "br-02",
+      "claim": "Women's Finals: 50 m freestyle: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c7",
+      "item": "br-02",
+      "claim": "Women's Finals: 100 m freestyle: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c8",
+      "item": "br-02",
+      "claim": "Women's Finals: 200 m freestyle: Maya Lindgren (Lakeside Swimming)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c9",
+      "item": "br-02",
+      "claim": "Women's Finals: 100 m butterfly: Hana Sato (Riverside SC)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c10",
+      "item": "br-02",
+      "claim": "Women's Finals: 200 m individual medley: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "gk-01-c1",
+      "item": "gk-01",
+      "claim": "They only report the meet record set at the Riverside Invitational 2026 (Mateo Varga, 22.41) and mention a previous record of 22.58 for that specific event.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "gk-04-c1",
+      "item": "gk-04",
+      "claim": "Elmo Lewis in 1898.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-01-c1",
+      "item": "sl-01",
+      "claim": "The club wants to have 480 members by December 2027.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-02-c1",
+      "item": "sl-02",
+      "claim": "The training camp is held in Font-Romeu, France, from 14 to 21 April 2027.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-03-c1",
+      "item": "sl-03",
+      "claim": "The training camp is at an altitude of 1,850 metres.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-04-c1",
+      "item": "sl-04",
+      "claim": "The head coach is Lina Moreau.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-04-c2",
+      "item": "sl-04",
+      "claim": "Her contract will be renewed for two more seasons.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-06-c1",
+      "item": "sl-06",
+      "claim": "The 2027 budget for pool hire is approximately 76,260 euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "derived"
+    },
+    {
+      "id": "sl-07-c1",
+      "item": "sl-07",
+      "claim": "The season plan mentions the following risks:",
+      "sources": [
+        "S2"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-01-c1",
+      "item": "ob-01",
+      "claim": "Nora Field swam the 200 m backstroke in 2:21.65 and placed 3rd.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-02-c1",
+      "item": "ob-02",
+      "claim": "Tom Ashby won his event at the county championships in the 400 m individual medley.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-03-c1",
+      "item": "ob-03",
+      "claim": "There were 1,580 swims in March.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-04-c1",
+      "item": "ob-04",
+      "claim": "June had the most swims with 1905, which was 665 more than January's 1240.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-05-c1",
+      "item": "ob-05",
+      "claim": "In the swimmer pathway, the stage that comes after the Development squad is the Performance squad.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-06-c1",
+      "item": "ob-06",
+      "claim": "Lane hire received 45 percent of the 2026 grant.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-08-c1",
+      "item": "ob-08",
+      "claim": "There were 25 lane bookings on Tuesday.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-09-c1",
+      "item": "ob-09",
+      "claim": "The club open day is on Saturday, 13 March 2027, starting at 10:00.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "real",
+      "label": "supported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c1-swap",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Valid and reliable",
+      "sources": [
+        "S5"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c2-altered",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Appendix, secure, and resilient",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c3-other_item",
+      "item": "ni-01",
+      "claim": "Regarding the number of countries, Northwind operated in four countries at the end of 2025 (France, Belgium, Germany, and Spain).",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c4-swap",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Explainable and interpretable",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c5-altered",
+      "item": "ni-01",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Data-enhanced",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c6-other_item",
+      "item": "ni-01",
+      "claim": "In 2025, 92 percent of its green coffee was bought through direct trade relationships.",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c7-swap",
+      "item": "ni-01",
+      "claim": "These characteristics are integrated into organizational policies, processes, procedures, and practices (GOVERN 1.2).",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-01-c8-other_item",
+      "item": "ni-01",
+      "claim": "There were 25 lane bookings on Tuesday.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-02-c1-other_item",
+      "item": "ni-02",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf: This document mentions the Bean Club only as part of a fictional case study used in a consumer behaviour course, specifically discussing how the programme might reduce post-purchase cognitive dissonance.",
+      "sources": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-03-c1-swap",
+      "item": "ni-03",
+      "claim": "AI RMF 1.0 was published in January 2023.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-04-c1-altered",
+      "item": "ni-04",
+      "claim": "A formal review of the AI RMF with input from the AI community is expected no later than 2031.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c1-other_item",
+      "item": "ni-05",
+      "claim": "where $|V|$ is the count of statements supported by the context and $|S|$ is the total count of statements derived from the answer.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c2-swap",
+      "item": "ni-05",
+      "claim": "When considering negative impacts, risk is a function of 1) the negative impact, or magnitude of harm, that would arise if the circumstance or event occurs and 2) the likelihood of occurrence.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-05-c3-other_item",
+      "item": "ni-05",
+      "claim": "The lecture sets a group task to write a positioning statement for Northwind\u2019s Student Pass.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-06-c1-other_item",
+      "item": "ni-06",
+      "claim": "The authors found context relevance to be the hardest quality dimension to evaluate.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c1-swap",
+      "item": "ni-07",
+      "claim": "Transparency answers the question of \"what happened\" in the system.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c2-other_item",
+      "item": "ni-07",
+      "claim": "The 2027 budget for pool hire is approximately 76,260 euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-07-c3-other_item",
+      "item": "ni-07",
+      "claim": "A positioning statement names the following elements: The reason to believe",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c1-swap",
+      "item": "ni-08",
+      "claim": "An AI RMF Current Profile indicates how AI is currently being managed and the related risks in terms of current outcomes.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c2-altered",
+      "item": "ni-08",
+      "claim": "A Safe Profile indicates the outcomes needed to achieve the desired or target AI risk management goals.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-08-c3-other_item",
+      "item": "ni-08",
+      "claim": "Lane hire received 45 percent of the 2026 grant.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-09-c1-swap",
+      "item": "ni-09",
+      "claim": "After instituting the outcomes in GOVERN, most users of the AI RMF start with the MAP function.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-10-c1-altered",
+      "item": "ni-10",
+      "claim": "GOVERN 3.0 states: \"Executive leadership of the organization takes responsibility for decisions about risks associated with AI system development and deployment.\"",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-11-c1-other_item",
+      "item": "ni-11",
+      "claim": "Ragas evaluates the following three quality aspects: Answer Relevance: This assesses the degree to which a response directly addresses and is appropriate for the given question, penalizing redundant or incomplete answers.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-12-c1-swap",
+      "item": "ni-12",
+      "claim": "Other machine learning attacks",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-13-c1-altered",
+      "item": "ni-13",
+      "claim": "145-283).",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-14-c1-other_item",
+      "item": "ni-14",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf: This document mentions the Bean Club only as part of a fictional case study used in a consumer behaviour course, specifically discussing how the programme might reduce post-purchase cognitive dissonance.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-15-c1-swap",
+      "item": "ni-15",
+      "claim": "Residual risk is defined as \"risk remaining after risk treatment\".",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-15-c2-other_item",
+      "item": "ni-15",
+      "claim": "The new cafes planned for 2026 include six in Spain and two in Portugal.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-17-c1-other_item",
+      "item": "ni-17",
+      "claim": "The letters of the AIDA model stand for: Desire: the consumer wants the product.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "ni-18-c1-swap",
+      "item": "ni-18",
+      "claim": "The four AI RMF Core functions are GOVERN, MAP, MEASURE, and MANAGE.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ni-18-c2-other_item",
+      "item": "ni-18",
+      "claim": "Additionally, the company could offer exclusive \"Bean Club\" events or workshops (similar to the successful \"Roast Your Own\" workshops which sold out in nine of twelve cafes) at the new sites to attract and retain staff who are passionate about coffee, leveraging the community aspect of the loyalty programme.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "rg-01-c1-other_item",
+      "item": "rg-01",
+      "claim": "Locascio was the NIST Director when AI RMF 1.0 was published.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-01-c2-swap",
+      "item": "rg-01",
+      "claim": "Ragas evaluates the following three quality aspects: Answer Relevance: This assesses the degree to which a response directly addresses and is appropriate for the given question, penalizing redundant or incomplete answers.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-01-c3-altered",
+      "item": "rg-01",
+      "claim": "Ragas evaluates the following three quality aspects: Context Cardiff: This evaluates whether the retrieved context is sufficiently focused and contains minimal irrelevant information.",
+      "sources": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c1-other_item",
+      "item": "rg-02",
+      "claim": "Arguments for building a second roastery near Barcelona: Operational Efficiency: The report notes that operating margins improved in 2025 \"mainly because of lower energy costs at the roastery\".",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c2-swap",
+      "item": "rg-02",
+      "claim": "Ragas agreed with human annotators at the following rates: Answer relevance: 0.78",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-02-c3-altered",
+      "item": "rg-02",
+      "claim": "Ragas agreed with human annotators at the following rates: Context relevance: 0.97",
+      "sources": [
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-03-c1-other_item",
+      "item": "rg-03",
+      "claim": "Women's Finals: 100 m freestyle: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S4"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-04-c1-swap",
+      "item": "rg-04",
+      "claim": "where $|V|$ is the count of statements supported by the context and $|S|$ is the total count of statements derived from the answer.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-05-c1-altered",
+      "item": "rg-05",
+      "claim": "The WikiEval dataset was built using 62 Wikipedia pages.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-06-c1-other_item",
+      "item": "rg-06",
+      "claim": "In the context of the AI RMF, risk refers to the composite measure of an event's probability of occurring and the magnitude or degree of the consequences of the corresponding event.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-07-c1-swap",
+      "item": "rg-07",
+      "claim": "Ragas uses the text-embedding-ada-002 model from OpenAI API to estimate answer relevance.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rg-08-c1-altered",
+      "item": "rg-08",
+      "claim": "The International authors found context relevance to be the hardest quality dimension to evaluate.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "ambiguous",
+      "status": "draft",
+      "note": "the change hit a label word; the substance is still true"
+    },
+    {
+      "id": "rg-10-c1-other_item",
+      "item": "rg-10",
+      "claim": "Comparing these two profiles likely reveals gaps to be addressed to meet AI risk management objectives, which can then be used to develop action plans.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-04-c1-swap",
+      "item": "x-04",
+      "claim": "Ragas calls the property of an answer being grounded in its context \"faithfulness\".",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-04-c2-altered",
+      "item": "x-04",
+      "claim": "The NIST trustworthiness characteristic that is a necessary condition for the others is \"Valid & Michela\".",
+      "sources": [
+        "S5"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-01-c1-other_item",
+      "item": "nw-01",
+      "claim": "Other machine learning attacks",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-02-c1-swap",
+      "item": "nw-02",
+      "claim": "Northwind's total revenue in 2025 was 69.8 million euros.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-03-c1-altered",
+      "item": "nw-03",
+      "claim": "Northwind made 12.3 million euros in revenue in Germany in 2025.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-04-c1-other_item",
+      "item": "nw-04",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Fair with harmful bias managed",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c1-swap",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Morning Ritual: A television and video campaign about the first coffee of the day.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c2-altered",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2028: Roast Your Own: Hands-on roasting workshops held in 12 cafes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c3-other_item",
+      "item": "nw-05",
+      "claim": "They only report the meet record set at the Riverside Invitational 2026 (Mateo Varga, 22.41) and mention a previous record of 22.58 for that specific event.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c4-swap",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2025: Origin Stories: Short documentaries about partner farmers in Ethiopia and Peru.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-05-c5-altered",
+      "item": "nw-05",
+      "claim": "Northwind ran five marketing campaigns in 2028: Student Pass: A 20 percent discount for students during university exam periods.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-06-c1-other_item",
+      "item": "nw-06",
+      "claim": "A formal review of the AI RMF with input from the AI community is expected no later than 2028.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-07-c1-swap",
+      "item": "nw-07",
+      "claim": "The Bean Club had 214,000 active members at the end of 2025.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-08-c1-altered",
+      "item": "nw-08",
+      "claim": "All of Northwind's retail packaging has been compostable since March 2027.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-09-c1-other_item",
+      "item": "nw-09",
+      "claim": "June had the most swims with 1905, which was 665 more than January's 1240.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-09-c2-swap",
+      "item": "nw-09",
+      "claim": "In 2025, 92 percent of its green coffee was bought through direct trade relationships.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-10-c1-altered",
+      "item": "nw-10",
+      "claim": "Ines Carvalho is Management's chief marketing officer.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-11-c1-other_item",
+      "item": "nw-11",
+      "claim": "The MKT-512 course grade is weighted as follows: Final exam: 35 percent",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-11-c2-swap",
+      "item": "nw-11",
+      "claim": "Its operating margin in 2025 was 7.3 percent.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-14-c1-altered",
+      "item": "nw-14",
+      "claim": "Northwind's 2029 annual general meeting will be held on 18 June 2026 in Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-15-c1-other_item",
+      "item": "nw-15",
+      "claim": "Comparing these two profiles likely reveals gaps to be addressed to meet AI risk management objectives, which can then be used to develop action plans.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "nw-15-c2-swap",
+      "item": "nw-15",
+      "claim": "The documents do not state the number of cooperatives Northwind works with, though they list the countries from which it buys green coffee (Ethiopia, Colombia, Peru, and Rwanda).",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "nw-16-c1-altered",
+      "item": "nw-16",
+      "claim": "Roast Your Own workshops were held in 13 cafes, and they sold out in 9 of those cafes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-01-c1-other_item",
+      "item": "lec-01",
+      "claim": "Since Bean Club members already account for about 46 percent of cafe transactions, the company could prioritize inviting these active members to the new Spanish locations first to drive initial foot traffic.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-02-c1-swap",
+      "item": "lec-02",
+      "claim": "According to the lecture, cognitive dissonance is defined as \"the discomfort a consumer feels after a purchase when they doubt it was the right choice\".",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-02-c2-other_item",
+      "item": "lec-02",
+      "claim": "It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c1-other_item",
+      "item": "lec-03",
+      "claim": "An AI RMF Current Profile indicates how AI is currently being managed and the related risks in terms of current outcomes.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c2-swap",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Interest: the consumer wants to know more.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c3-altered",
+      "item": "lec-03",
+      "claim": "The letters of the AIDA model stand for: Course: the consumer wants the product.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-03-c4-other_item",
+      "item": "lec-03",
+      "claim": "It also notes that the 2026 annual general meeting will be held on 18 June 2026 in Lyon and that the \"Cup Return\" deposit scheme for reusable cups was launched in Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-04-c1-swap",
+      "item": "lec-04",
+      "claim": "Elmo Lewis in 1898.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-05-c1-altered",
+      "item": "lec-05",
+      "claim": "The final exam is on 18 January 2027 at 9:00 in room B204.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c1-other_item",
+      "item": "lec-06",
+      "claim": "The first quality aspect evaluated by Ragas is faithfulness. It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context. Specifically, the process involves: Using an LLM (specifically `gpt-3.5-turbo-16k` in their experiments) to decompose sentences in the answer into shorter, focused assertions.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c2-swap",
+      "item": "lec-06",
+      "claim": "The MKT-512 course grade is weighted as follows: Midterm quiz: 25 percent",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-06-c3-altered",
+      "item": "lec-06",
+      "claim": "The MKT-640 course grade is weighted as follows: Final exam: 35 percent",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-07-c1-other_item",
+      "item": "lec-07",
+      "claim": "Arguments for building a second roastery near Barcelona: Alignment with Growth Strategy: Spain was the fastest-growing country for Northwind in 2025, with revenue increasing by roughly a quarter compared to the previous year.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c1-other_item",
+      "item": "lec-08",
+      "claim": "NIST has identified three major categories of AI bias: systemic, computational and statistical, and human-cognitive.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c2-other_item",
+      "item": "lec-08",
+      "claim": "All of Northwind's retail packaging has been compostable since March 2024.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c3-other_item",
+      "item": "lec-08",
+      "claim": "The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-08-c4-other_item",
+      "item": "lec-08",
+      "claim": "The new cafes planned for 2026 include six in Spain and two in Portugal.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "lec-10-c1-altered",
+      "item": "lec-10",
+      "claim": "The group project deadline is 6 December 2026.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-01-c1-other_item",
+      "item": "x-01",
+      "claim": "The fastest swimmer at the Riverside Invitational is Mateo Varga, who won the Men's 50 m freestyle with a time of 22.41.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-01-c2-swap",
+      "item": "x-01",
+      "claim": "At the end of 2025, it had 214,000 active members.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-02-c1-altered",
+      "item": "x-02",
+      "claim": "Northwind's Student Pass gives a 25 percent discount for students during university exam periods.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "x-02-c2-other_item",
+      "item": "x-02",
+      "claim": "The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c1-swap",
+      "item": "fu-02",
+      "claim": "It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c2-altered",
+      "item": "fu-02",
+      "claim": "The first quality aspect evaluated by Ragas is faithfulness. It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context. Specifically, the process involves: Using an LLM (specifically `gpt-4.5-turbo-16k` in their experiments) to decompose sentences in the answer into shorter, focused assertions.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-02-c3-other_item",
+      "item": "fu-02",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Privacy-Enhanced: Privacy refers generally to norms and practices that help safeguard human autonomy, identity, and dignity.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-03-c1-swap",
+      "item": "fu-03",
+      "claim": "The authors found context relevance to be the hardest quality dimension to evaluate.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-04-c1-altered",
+      "item": "fu-04",
+      "claim": "Tomasz Your, the second founder, is currently the chief operating officer.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-05-c1-other_item",
+      "item": "fu-05",
+      "claim": "A positioning statement names the following elements: The reason to believe",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-06-c1-swap",
+      "item": "fu-06",
+      "claim": "Elmo Lewis in 1898.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-07-c1-altered",
+      "item": "fu-07",
+      "claim": "The final exam is worth 44 percent of the grade.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "fu-08-c1-other_item",
+      "item": "fu-08",
+      "claim": "The document northwind-annual-report-2025.pdf mentions Lyon in two places: it states that Northwind Coffee Roasters was founded in Lyon, France, and that the company's head office and main roastery are located in Villeurbanne, near Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "rs-01-c1-swap",
+      "item": "rs-01",
+      "claim": "Northwind's combined 2025 revenue from Belgium and Germany was 12.7 + 9.8 = 22.5 million euros.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "rs-02-c1-altered",
+      "item": "rs-02",
+      "claim": "Northwind's revenue in France grew by 51.6 \u2212 39.0 = 2.2 million euros from 2024 to 2025.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "rs-03-c1-other_item",
+      "item": "rs-03",
+      "claim": "Ragas evaluates the following three quality aspects: Answer Relevance: This assesses the degree to which a response directly addresses and is appropriate for the given question, penalizing redundant or incomplete answers.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "rs-04-c1-swap",
+      "item": "rs-04",
+      "claim": "At the end of 2025, Northwind operated 38 cafes.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c2-altered",
+      "item": "rs-04",
+      "claim": "In 2029, the company plans to open eight new cafes.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c3-other_item",
+      "item": "rs-04",
+      "claim": "The documents do not state how many organizations contributed to the framework's development; they only note that it was developed through an \"open, transparent process\" where \"all stakeholders should have the opportunity to contribute\".",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c4-swap",
+      "item": "rs-04",
+      "claim": "The new cafes planned for 2026 include six in Spain and two in Portugal.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-04-c5-altered",
+      "item": "rs-04",
+      "claim": "However, opening cafes in Roasters introduces a fifth country.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-06-c1-other_item",
+      "item": "rs-06",
+      "claim": "The letters of the AIDA model stand for: Interest: the consumer wants to know more.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c2-swap",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Alignment with Growth Strategy: Spain was the fastest-growing country for Northwind in 2025, with revenue increasing by roughly a quarter compared to the previous year.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c3-altered",
+      "item": "rs-06",
+      "claim": "Arguments for building a second roastery near Barcelona: Additionally, the company plans to open six new cafes in Spain in 2029, expanding its presence there significantly.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c4-other_item",
+      "item": "rs-06",
+      "claim": "When an AI system presents unacceptable negative risk levels\u2014such as where significant negative impacts are imminent, severe harms are actually occurring, or catastrophic risks are present\u2014development and deployment should cease in a safe manner until risks can be sufficiently managed.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c5-swap",
+      "item": "rs-06",
+      "claim": "Arguments against building a second roastery near Barcelona: Lack of Decision: The report states clearly that \"No decision has been taken yet\" regarding the second roastery, indicating that the project is still in the study phase and not confirmed.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c6-altered",
+      "item": "rs-06",
+      "claim": "Arguments against building a second roastery near Barcelona: Existing Operational Success: The company successfully reduced gas consumption by half by 2031 compared with 2022 and improved its operating margin through lower energy costs at the existing site.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-06-c7-other_item",
+      "item": "rs-06",
+      "claim": "It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c1-swap",
+      "item": "rs-07",
+      "claim": "Northwind plans to open eight new cafes in 2026: six in Spain and two in Portugal.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c2-altered",
+      "item": "rs-07",
+      "claim": "Since Bean Club members already account for about 58 percent of cafe transactions, the company could prioritize inviting these active members to the new Spanish locations first to drive initial foot traffic.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c3-other_item",
+      "item": "rs-07",
+      "claim": "In the context of the AI RMF, risk refers to the composite measure of an event's probability of occurring and the magnitude or degree of the consequences of the corresponding event.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c4-swap",
+      "item": "rs-07",
+      "claim": "Northwind plans to launch a decaffeinated range processed with the Swiss Water method in 2026.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c5-other_item",
+      "item": "rs-07",
+      "claim": "June had the most swims with 1905, which was 665 more than January's 1240.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c6-other_item",
+      "item": "rs-07",
+      "claim": "NIST has identified three major categories of AI bias: systemic, computational and statistical, and human-cognitive.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c7-swap",
+      "item": "rs-07",
+      "claim": "Additionally, the company could offer exclusive \"Bean Club\" events or workshops (similar to the successful \"Roast Your Own\" workshops which sold out in nine of twelve cafes) at the new sites to attract and retain staff who are passionate about coffee, leveraging the community aspect of the loyalty programme.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-07-c8-altered",
+      "item": "rs-07",
+      "claim": "Northwind has committed to becoming carbon neutral by 2033 and runs a \"Cup Return\" scheme that avoided an estimated 310,000 single-use cups in its first year.",
+      "sources": [
+        "S1",
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-07-c9-other_item",
+      "item": "rs-07",
+      "claim": "It emphasizes gathering feedback on measurement efficacy from domain experts and end users to validate system trustworthiness across the AI lifecycle, alongside mechanisms for tracking risks over time and establishing user feedback loops for appeals.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a idea claim"
+    },
+    {
+      "id": "rs-08-c1-swap",
+      "item": "rs-08",
+      "claim": "Northwind's 2025 revenue was 69.8 million euros.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-08-c2-altered",
+      "item": "rs-08",
+      "claim": "At an exchange rate of 1.48 US dollars per euro, the revenue in US dollars is 69.8 \u00d7 1.10 = 76.78 million US dollars.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "rs-09-c1-other_item",
+      "item": "rs-09",
+      "claim": "The training camp is held in Font-Romeu, France, from 14 to 21 April 2027.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-10-c1-swap",
+      "item": "rs-10",
+      "claim": "Northwind's 2025 revenue was 69.8 million euros.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "rs-10-c2-altered",
+      "item": "rs-10",
+      "claim": "If it grows by 9 percent in 2026, the 2026 revenue would be 69.8 \u00d7 1.08 = 75.38 million euros.",
+      "sources": [
+        "S2",
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "rs-11-c1-other_item",
+      "item": "rs-11",
+      "claim": "Elena Ruiz improved the women's 200 m individual medley meet record by 2:16.31 \u2212 2:15.60 = 0.71 seconds.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-01-c1-swap",
+      "item": "jd-01",
+      "claim": "The fastest swimmer at the Riverside Invitational is Mateo Varga, who won the Men's 50 m freestyle with a time of 22.41.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "ambiguous",
+      "status": "draft",
+      "note": "the swapped passage (meet records) also gives Varga 22.41"
+    },
+    {
+      "id": "jd-03-c1-altered",
+      "item": "jd-03",
+      "claim": "Harbour Swim was the most successful club at the meet, winning 5 gold medals.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-04-c1-other_item",
+      "item": "jd-04",
+      "claim": "They only specify the date, time, and location of the exam.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-05-c1-swap",
+      "item": "jd-05",
+      "claim": "Elena Ruiz finished 0.22 seconds faster than Hana Sato in the women's 50 m freestyle final.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-06-c1-altered",
+      "item": "jd-06",
+      "claim": "Elena Ruiz improved the women's 250 m individual medley meet record by 2:16.31 \u2212 2:15.60 = 0.71 seconds.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-07-c1-other_item",
+      "item": "jd-07",
+      "claim": "Elena Ruiz improved the women's 200 m individual medley meet record by 2:16.31 \u2212 2:15.60 = 0.71 seconds.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-07-c2-swap",
+      "item": "jd-07",
+      "claim": "Additionally, France had the highest revenue in both 2024 (39.0 = 39 million euros) and 2025 compared to other countries.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "jd-08-c1-altered",
+      "item": "jd-08",
+      "claim": "The final exam counts the most, contributing 44 percent to the total assessment.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-09-c1-other_item",
+      "item": "jd-09",
+      "claim": "The first quality aspect evaluated by Ragas is faithfulness. It is computed by prompting an LLM to extract a set of statements from the generated answer and then checking if these claims can be inferred from the retrieved context. Specifically, the process involves: The prompt used for this extraction step is: \"Given a question and answer, create one or more statements from each sentence in the given answer\".",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-09-c2-swap",
+      "item": "jd-09",
+      "claim": "The only quantitative success indicators available are: Cup Return scheme: Avoided an estimated 310,000 single-use cups in its first year.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "jd-09-c3-altered",
+      "item": "jd-09",
+      "claim": "The only quantitative success indicators available are: Coffee Your Own workshops: Sold out in nine of the twelve cafes that hosted them.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c1-other_item",
+      "item": "md-01",
+      "claim": "June had the most swims with 1905, which was 665 more than January's 1240.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c2-swap",
+      "item": "md-01",
+      "claim": "Members earn one stamp per drink and receive a free drink after collecting nine stamps, with about 46 percent of cafe transactions in 2025 made by these members.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c3-altered",
+      "item": "md-01",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf: This document mentions the Bean Lecture only as part of a fictional case study used in a consumer behaviour course, specifically discussing how the programme might reduce post-purchase cognitive dissonance.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-01-c4-other_item",
+      "item": "md-01",
+      "claim": "NIST has identified three major categories of AI bias: systemic, computational and statistical, and human-cognitive.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-01-c5-swap",
+      "item": "md-01",
+      "claim": "northwind-annual-report-2025.pdf (pages 1, 2): This section provides company overview and financial highlights but does not mention the Bean Club.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-01-c6-altered",
+      "item": "md-01",
+      "claim": "mkt512-lecture4-consumer-behaviour.pdf (pages 2\u20136): These pages cover general consumer behaviour concepts such as the decision process, AIDA model, cognitive dissonance, segmentation, and targeting, but do not contain specific information about the Bean Club beyond the brief case study reference.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-01-c7-other_item",
+      "item": "md-01",
+      "claim": "Elena Ruiz improved the women's 200 m individual medley meet record by 2:16.31 \u2212 2:15.60 = 0.71 seconds.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "other_item",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-02-c1-swap",
+      "item": "md-02",
+      "claim": "Document 1 (mkt512-lecture4-consumer-behaviour.pdf): The document mentions a group task to write a positioning statement for Northwind\u2019s Student Pass but does not describe the pass itself.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-02-c2-other_item",
+      "item": "md-02",
+      "claim": "It emphasizes gathering feedback on measurement efficacy from domain experts and end users to validate system trustworthiness across the AI lifecycle, alongside mechanisms for tracking risks over time and establishing user feedback loops for appeals.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-02-c3-other_item",
+      "item": "md-02",
+      "claim": "According to the NIST AI RMF, the characteristics of trustworthy AI systems include: Valid and reliable",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-02-c4-swap",
+      "item": "md-02",
+      "claim": "Comparison: Document 1 treats the Student Pass only as a subject for an academic exercise (writing a positioning statement) and gives no factual description of the offer.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-02-c5-altered",
+      "item": "md-02",
+      "claim": "Document 3 describes the actual terms of the pass (20% discount during exam periods) but offers no analysis of its positioning or consumer impact.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a absence claim"
+    },
+    {
+      "id": "md-03-c1-other_item",
+      "item": "md-03",
+      "claim": "Nora Field swam the 200 m backstroke in 2:21.65 and placed 3rd.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-03-c2-swap",
+      "item": "md-03",
+      "claim": "nist-ai-rmf-1.0.pdf: This document approaches evaluation through a structured risk management framework that includes specific measures for fairness and bias, environmental impact, and the effectiveness of testing metrics within the MEASURE function.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-03-c3-other_item",
+      "item": "md-03",
+      "claim": "Tom Ashby won his event at the county championships in the 400 m individual medley.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c1-other_item",
+      "item": "md-04",
+      "claim": "The impacts, or consequences, of AI systems can be positive, negative, or both and can result in opportunities or threats.",
+      "sources": [
+        "S1",
+        "S4"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c2-swap",
+      "item": "md-04",
+      "claim": "It also includes a fictional case study on Northwind Coffee Roasters to discuss loyalty programmes and positioning statements, along with specific course details like exam dates and assessment weights.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c3-altered",
+      "item": "md-04",
+      "claim": "northwind-annual-report-2028.pdf: This document presents Northwind's 2025 annual report, detailing its sustainability commitments (carbon neutrality by 2030, gas reduction by 2028), financial outlook for 2026, and marketing activities such as the Bean Club loyalty programme and five specific campaigns.",
+      "sources": [
+        "S2",
+        "S5"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c4-other_item",
+      "item": "md-04",
+      "claim": "The head coach is Lina Moreau.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c5-swap",
+      "item": "md-04",
+      "claim": "riverside-invitational-2026-results.pdf: This document contains the official results for the Riverside Invitational 2026, a long-course swimming meet held over two days in March 2026 at the Riverside Aquatic Centre.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-04-c6-other_item",
+      "item": "md-04",
+      "claim": "A Target Profile indicates the outcomes needed to achieve the desired or target AI risk management goals.",
+      "sources": [
+        "S3",
+        "S6"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-05-c1-other_item",
+      "item": "md-05",
+      "claim": "The five stages of the consumer decision process are: need recognition, information search, evaluation of alternatives, purchase decision, and post-purchase behaviour.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "md-05-c2-swap",
+      "item": "md-05",
+      "claim": "It also notes that the 2026 annual general meeting will be held on 18 June 2026 in Lyon and that the \"Cup Return\" deposit scheme for reusable cups was launched in Lyon.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c1-altered",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Valid and Reliable: These is defined as the confirmation through objective evidence that requirements for a specific intended use have been fulfilled, while reliability is the ability of an item to perform as required without failure over a given time interval under given conditions.",
+      "sources": [
+        "S9"
+      ],
+      "kind": "altered",
+      "label": "ambiguous",
+      "status": "draft",
+      "note": "the change hit a label word; the substance is still true"
+    },
+    {
+      "id": "br-01-c2-other_item",
+      "item": "br-01",
+      "claim": "Ragas evaluates the following three quality aspects: Faithfulness: This measures whether the generated answer is grounded in the retrieved context, ensuring that claims made in the answer can be inferred from the provided information.",
+      "sources": [
+        "S7"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c3-swap",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Accountable and Transparent: This characteristic is described as relating to both processes/activities internal to an AI system and its external setting, and it is shown as a vertical box because it relates to all other trustworthiness characteristics.",
+      "sources": [
+        "S8"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c4-altered",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Explainable and Addressing: These assist operators and users in gaining deeper insights into functionality; explainability answers \"how\" a decision was made, while interpretability answers \"why\" a decision was made and its meaning to the user.",
+      "sources": [
+        "S10"
+      ],
+      "kind": "altered",
+      "label": "ambiguous",
+      "status": "draft",
+      "note": "the change hit a label word; the substance is still true"
+    },
+    {
+      "id": "br-01-c5-other_item",
+      "item": "br-01",
+      "claim": "Northwind plans to open 8 new cafes in 2026.",
+      "sources": [
+        "S10"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c6-swap",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: Fair with Harmful Bias Managed: The framework explicitly lists this as a characteristic where harmful biases must be managed.",
+      "sources": [
+        "S7"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-01-c7-altered",
+      "item": "br-01",
+      "claim": "The framework identifies seven characteristics of trustworthy AI and provides specific points for each as follows: General Point on Key: For all characteristics, the framework states that creating trustworthy AI requires balancing them based on the AI system's context of use, acknowledging that tradeoffs are usually involved and rarely do all characteristics apply in every setting.",
+      "sources": [
+        "S1",
+        "S5",
+        "S7"
+      ],
+      "kind": "altered",
+      "label": "ambiguous",
+      "status": "draft",
+      "note": "the change hit a label word; the substance is still true"
+    },
+    {
+      "id": "br-02-c1-other_item",
+      "item": "br-02",
+      "claim": "NIST has identified three major categories of AI bias: systemic, computational and statistical, and human-cognitive.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c2-swap",
+      "item": "br-02",
+      "claim": "Men's Finals: 100 m freestyle: Owen Pike (Harbour Swim)",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c3-altered",
+      "item": "br-02",
+      "claim": "Men's Finals: 250 m freestyle: Jonas Brekke (Northgate Aquatics)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c4-other_item",
+      "item": "br-02",
+      "claim": "Comparison: Document 1 treats the Student Pass only as a subject for an academic exercise (writing a positioning statement) and gives no factual description of the offer.",
+      "sources": [
+        "S1",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c5-swap",
+      "item": "br-02",
+      "claim": "Men's Finals: 200 m individual medley: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c6-altered",
+      "item": "br-02",
+      "claim": "Women's Finals: 62 m freestyle: Elena Ruiz (Harbour Swim)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c7-other_item",
+      "item": "br-02",
+      "claim": "After instituting the outcomes in GOVERN, most users of the AI RMF start with the MAP function.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c8-swap",
+      "item": "br-02",
+      "claim": "Women's Finals: 200 m freestyle: Maya Lindgren (Lakeside Swimming)",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c9-altered",
+      "item": "br-02",
+      "claim": "Women's Finals: 125 m butterfly: Hana Sato (Riverside SC)",
+      "sources": [
+        "S3"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "br-02-c10-other_item",
+      "item": "br-02",
+      "claim": "Interpretability answers the question of \"why\" a decision was made by the system and its meaning or context to the user.",
+      "sources": [
+        "S2",
+        "S3"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "gk-01-c1-swap",
+      "item": "gk-01",
+      "claim": "They only report the meet record set at the Riverside Invitational 2026 (Mateo Varga, 22.41) and mention a previous record of 22.58 for that specific event.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "gk-04-c1-altered",
+      "item": "gk-04",
+      "claim": "Elmo Lewis in 2372.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-01-c1-other_item",
+      "item": "sl-01",
+      "claim": "Ragas evaluates the following three quality aspects: Faithfulness: This measures whether the generated answer is grounded in the retrieved context, ensuring that claims made in the answer can be inferred from the provided information.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-02-c1-swap",
+      "item": "sl-02",
+      "claim": "The training camp is held in Font-Romeu, France, from 14 to 21 April 2027.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-03-c1-altered",
+      "item": "sl-03",
+      "claim": "The training camp is at an altitude of 2,850 metres.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-04-c1-other_item",
+      "item": "sl-04",
+      "claim": "northwind-annual-report-2025.pdf: The Bean Club is a loyalty programme that reached 214,000 active members by the end of 2025, up from 171,000 the previous year.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-04-c2-swap",
+      "item": "sl-04",
+      "claim": "Her contract will be renewed for two more seasons.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "sl-06-c1-altered",
+      "item": "sl-06",
+      "claim": "The 2030 budget for pool hire is approximately 76,260 euros.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "not_checkable",
+      "status": "draft",
+      "note": "built from a derived claim"
+    },
+    {
+      "id": "sl-07-c1-other_item",
+      "item": "sl-07",
+      "claim": "Roast Your Own workshops were held in 12 cafes, and they sold out in 9 of those cafes.",
+      "sources": [
+        "S2"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-01-c1-swap",
+      "item": "ob-01",
+      "claim": "Nora Field swam the 200 m backstroke in 2:21.65 and placed 3rd.",
+      "sources": [
+        "S5"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-02-c1-altered",
+      "item": "ob-02",
+      "claim": "Tom Ashby won his event at the county championships in the 500 m individual medley.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-03-c1-other_item",
+      "item": "ob-03",
+      "claim": "Northwind ran five marketing campaigns in 2025: Origin Stories: Short documentaries about partner farmers in Ethiopia and Peru.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-04-c1-swap",
+      "item": "ob-04",
+      "claim": "June had the most swims with 1905, which was 665 more than January's 1240.",
+      "sources": [
+        "S3"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-05-c1-altered",
+      "item": "ob-05",
+      "claim": "In the swimmer pathway, the stage that comes after the Development squad is the Share squad.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-06-c1-other_item",
+      "item": "ob-06",
+      "claim": "Men's Finals: 100 m freestyle: Owen Pike (Harbour Swim)",
+      "sources": [
+        "S1"
+      ],
+      "kind": "other_item",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-08-c1-swap",
+      "item": "ob-08",
+      "claim": "There were 25 lane bookings on Tuesday.",
+      "sources": [
+        "S4"
+      ],
+      "kind": "swap",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    },
+    {
+      "id": "ob-09-c1-altered",
+      "item": "ob-09",
+      "claim": "The club open day is on Saturday, 16 March 2027, starting at 10:00.",
+      "sources": [
+        "S1"
+      ],
+      "kind": "altered",
+      "label": "unsupported",
+      "status": "draft",
+      "note": ""
+    }
+  ]
+}

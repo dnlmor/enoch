@@ -54,9 +54,24 @@ def test_overlap_counts_content_words_and_numbers():
 
 
 def test_passage_sentences_skip_fragments():
-    assert passage_sentences("Header\nThe first point is here. Second one follows too.") == [
+    assert passage_sentences("Header:\nThe first point is here. Second one follows too.") == [
         "The first point is here.",
         "Second one follows too.",
+    ]
+
+
+def test_passage_sentences_join_wrapped_lines_and_keep_decimals():
+    passage = (
+        "Meet results\nAbout 46 percent of cafe transactions in 2025 were made by\n"
+        "Bean Club members. Ruiz swam 25.30 in the final.\n- Cup Return: launched in Lyon.\n"
+        "- Student Pass: a 20 percent discount."
+    )
+    assert passage_sentences(passage) == [
+        "Meet results About 46 percent of cafe transactions in 2025 were made by"
+        " Bean Club members.",
+        "Ruiz swam 25.30 in the final.",
+        "- Cup Return: launched in Lyon.",
+        "- Student Pass: a 20 percent discount.",
     ]
 
 
@@ -98,3 +113,21 @@ def test_nli_sentence_premises_score_each_sentence():
     s.score("It shut down", ["The system can shut down. Operators monitor it closely."])
     assert len(s._model.calls[0]) == 2
     assert s.name == "nli:fake-nli:sentence:each"
+
+
+def test_sentence_premises_are_shortlisted_by_shared_words():
+    s = scorer(premise="sentence")
+    s._max_sentences = 2
+    passage = "Cats sleep a lot. Revenue grew in Spain. Dogs bark loudly. Spain revenue rose fast."
+    s.score("Spain revenue grew", [passage])
+    premises = [premise for premise, _ in s._model.calls[0]]
+    assert premises == ["Revenue grew in Spain.", "Spain revenue rose fast."]
+
+
+def test_window_premise_joins_the_first_and_best_sentences_in_order():
+    s = scorer(premise="window")
+    s._max_sentences = 1
+    passage = "Northwind annual report. Cats sleep a lot. The pass gives 20 percent off. Dogs bark."
+    s.score("Northwind's pass gives 20 percent off", [passage])
+    ((premise, _claim),) = s._model.calls[0]
+    assert premise == "Northwind annual report. The pass gives 20 percent off."
