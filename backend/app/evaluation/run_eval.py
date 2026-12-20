@@ -35,6 +35,7 @@ from app.core.config import BACKEND_DIR, Settings
 from app.db.documents import PostgresDocumentRepository
 from app.db.pool import create_pool
 from app.evaluation.dataset import Benchmark, Item, load_benchmark
+from app.evaluation.memory import memory_snapshot
 from app.evaluation.metrics import (
     Passage,
     anchor_evidence,
@@ -142,6 +143,9 @@ class ItemResult:
     search_ms: float | None = None
     rerank_ms: float | None = None
     rerank_truncated: int = 0  # reranked passages cut at the cross-encoder's length limit
+    # The passages in the prompt, as the model saw them: id ("S1"...), document, pages,
+    # text. Used to score claim-level support offline (Milestone 10, step 2).
+    sources: list[dict[str, Any]] = field(default_factory=list)
 
 
 def main() -> None:
@@ -163,6 +167,7 @@ def main() -> None:
     if args.init_db:
         _apply_migrations(url)
 
+    memory_before = memory_snapshot()
     pool = create_pool(settings)
     pool.open(wait=True)
     try:
@@ -216,6 +221,7 @@ def main() -> None:
         pool.close()
 
     report = _report(args, settings, benchmark, ingest_info, results)
+    report["memory"] = {"before": memory_before, "after": memory_snapshot()}
     _write(report, results, args)
 
 
@@ -538,6 +544,17 @@ def _run_item(
     result.dropped_sentences = chat.dropped_sentences
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
+    hits = {r.hit.chunk_id: r.hit for r in chat.retrieval.results}
+    result.sources = [
+        {
+            "id": f"S{n}",
+            "document": key_of[hits[cid].document_id],
+            "pages": list(hits[cid].page_numbers),
+            "text": hits[cid].text,
+        }
+        for n, cid in enumerate(chat.prompt_chunk_ids, start=1)
+        if cid in hits
+    ]
     result.from_picture = any(PICTURE_LABEL in s.hit.text for s in chat.citations)
     result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
     result.prompt_tokens = chat.prompt_tokens
@@ -733,6 +750,19 @@ MS_KEYS = [
 ]
 
 
+def _memory_lines(memory: dict[str, Any] | None) -> list[str]:
+    if not memory:
+        return []
+    after, before = memory["after"], memory["before"]
+    parts = [f"eval process peak {_fmt(after['process_peak_mb'], False)} MB"]
+    if after.get("mps_driver_mb") is not None:
+        parts.append(f"PyTorch on the GPU {_fmt(after['mps_driver_mb'], False)} MB at the end")
+    if after.get("swap_used_mb") is not None:
+        swap = f"{_fmt(before.get('swap_used_mb'), False)} → {_fmt(after['swap_used_mb'], False)}"
+        parts.append(f"swap used {swap} MB")
+    return ["Memory: " + " · ".join(parts) + " (Ollama's own memory not included)", ""]
+
+
 def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
     s = report["summary"]
     cfg = report["config"]
@@ -750,6 +780,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),
         "",
+        *_memory_lines(report.get("memory")),
         "| Metric | Value |",
         "|---|---|",
     ]
