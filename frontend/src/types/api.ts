@@ -53,6 +53,17 @@ export interface TracePassage {
   from_picture?: boolean
 }
 
+/** A cited sentence and the share of its words its cited passages contain. */
+export interface TraceClaim {
+  text: string
+  sources: string[]
+  /** 0–1; null when the sentence was not compared. */
+  score: number | null
+  /** Below the threshold: the cited passages may not support it. */
+  low: boolean
+  skipped: 'absence' | 'calculation' | 'idea' | 'heading' | 'unknown_source' | null
+}
+
 /** "How Enoch found this answer": the steps from question to verified answer. */
 export interface AnswerTrace {
   mode: string
@@ -76,6 +87,8 @@ export interface AnswerTrace {
     sentences_removed: number
     truncated: boolean
   }
+  /** Word-overlap support of each cited sentence (absent on older answers). */
+  claims?: TraceClaim[]
 }
 
 export interface ChatResponse {

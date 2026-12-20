@@ -146,6 +146,9 @@ class ItemResult:
     # The passages in the prompt, as the model saw them: id ("S1"...), document, pages,
     # text. Used to score claim-level support offline (Milestone 10, step 2).
     sources: list[dict[str, Any]] = field(default_factory=list)
+    # Cited sentences checked by word overlap, and those below the threshold (step 2).
+    claims_checked: int = 0
+    low_support: list[str] = field(default_factory=list)
 
 
 def main() -> None:
@@ -544,6 +547,8 @@ def _run_item(
     result.dropped_sentences = chat.dropped_sentences
     cited = [Passage(key_of[s.hit.document_id], tuple(s.hit.page_numbers)) for s in chat.citations]
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
+    result.claims_checked = sum(1 for c in chat.claim_support if c.score is not None)
+    result.low_support = [c.text for c in chat.claim_support if c.low]
     hits = {r.hit.chunk_id: r.hit for r in chat.retrieval.results}
     result.sources = [
         {
@@ -644,6 +649,8 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                     lambda r: r.mode == r.expected_mode,
                 ),
                 "errors": sum(1 for r in results if r.error),
+                "claims_checked": sum(r.claims_checked for r in generated),
+                "low_support_claims": sum(len(r.low_support) for r in generated),
             }
         )
         for key in (
@@ -740,6 +747,10 @@ PCT_KEYS = [
     ("routing_accuracy", "Questions routed to the expected mode"),
     ("beyond_given", "'Beyond your documents' given, when asked"),
 ]
+COUNT_KEYS = [
+    ("claims_checked", "Cited sentences checked by word overlap"),
+    ("low_support_claims", "of which below the support threshold"),
+]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
     ("judgement_extract_ms", "Judgement step A: listing facts"),
@@ -785,6 +796,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         "|---|---|",
     ]
     lines += [f"| {name} | {_fmt(s.get(key))} |" for key, name in PCT_KEYS if key in s]
+    lines += [f"| {name} | {s[key]} |" for key, name in COUNT_KEYS if key in s]
     curve = s.get("strict_recall_curve") or []
     if any(v is not None for v in curve):
         lines += ["", "Strict recall by number of passages:", ""]
@@ -831,6 +843,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         or r.dropped_sentences
         or (r.mode is not None and r.mode != r.expected_mode)
         or r.truncated
+        or r.low_support
         or r.error
     ]
     if misses:
@@ -857,6 +870,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 )
             if r.truncated:
                 problems.append("answer cut off at the token limit")
+            for text in r.low_support:
+                problems.append(f"low support: {text[:80]!r}")
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

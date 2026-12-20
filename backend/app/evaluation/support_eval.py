@@ -27,6 +27,7 @@ from typing import Any
 
 from app.evaluation.memory import memory_snapshot
 from app.generation.support import (
+    MeanScorer,
     NLIScorer,
     OverlapScorer,
     RelevanceScorer,
@@ -158,7 +159,10 @@ def _caught_at(supported: list[float], unsupported: list[float], alarm: float) -
 def make_scorers(names: list[str]) -> list[SupportScorer]:
     scorers: list[SupportScorer] = []
     for name in names:
-        if name == "overlap":
+        if name.startswith("mean:"):
+            parts = make_scorers(name.removeprefix("mean:").split("+"))
+            scorers.append(MeanScorer(*parts))
+        elif name == "overlap":
             scorers.append(OverlapScorer())
         elif name.startswith("nli-"):
             size, _, variant = name.removeprefix("nli-").partition(":")
@@ -210,7 +214,7 @@ def score(names: list[str], reviewed_only: bool) -> dict[str, Any]:
             "threshold_5pct": round(t5, 4),
             "ms_per_claim": round(1000 * elapsed / len(pairs), 1),
             "memory": memory_snapshot(),
-            "scores": {k: round(v, 4) for k, v in scores.items()},
+            "scores": scores,  # unrounded: rounding turns tiny NLI scores into ties
         }
         print(
             f"{scorer.name:45s} AUC {report['scorers'][scorer.name]['auc']:.3f} "
@@ -230,7 +234,8 @@ def main() -> None:
         "--scorers",
         nargs="+",
         default=["overlap", "nli-small", "nli-base", "relevance-bge"],
-        help="overlap, nli-small|nli-base[:passage|sentence[:each|joined]], relevance-bge",
+        help="overlap, nli-small|nli-base[:passage|sentence|window[:each|joined]], "
+        "relevance-bge, or mean:<scorer>+<scorer>",
     )
     s.add_argument("--reviewed-only", action="store_true")
     s.add_argument("--out", type=Path, help="write the full report (with scores) as JSON")

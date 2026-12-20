@@ -135,6 +135,12 @@ _STOP = frozenset(
 class Claim:
     text: str  # the sentence without its markers, with a list's lead-in line prefixed
     source_ids: tuple[str, ...]  # e.g. ("S1", "S3"), in the order written
+    lead_in: str = ""  # the lead-in prefixed to a list line ("" otherwise)
+
+    @property
+    def own_text(self) -> str:
+        """The sentence or list line itself, without the lead-in."""
+        return self.text.removeprefix(self.lead_in).strip() if self.lead_in else self.text
 
 
 def extract_claims(answer: str) -> list[Claim]:
@@ -160,9 +166,11 @@ def extract_claims(answer: str) -> list[Claim]:
             if not ids:
                 continue
             text = _clean(_LIST_ITEM.sub("", sentence) if is_item else sentence)
+            if not text:
+                continue
             if is_item and lead_in:
-                text = f"{lead_in} {text}"
-            if text:
+                claims.append(Claim(f"{lead_in} {text}", ids, lead_in))
+            else:
                 claims.append(Claim(text, ids))
     return claims
 
@@ -179,6 +187,64 @@ def passage_sentences(passage: str) -> list[str]:
     joined = _WRAP.sub(" ", passage)
     sentences = [s.strip() for s in _SENTENCE_END.split(joined)]
     return [s for s in sentences if len(s.split()) >= 3] or [passage]
+
+
+# Runtime check (Option A, 2026-12-20): word overlap only, shown in the answer trace.
+# Below this share of content words found in the cited passages, a sentence is marked
+# as possibly unsupported: at 0.5, 2% of the supported claims in the 2026-12-20 pairs were
+# marked (3 of 160), and 98% of claims cited to another passage of the same answer.
+LOW_SUPPORT = 0.5
+
+_ABSENCE = re.compile(
+    r"\b(?:does not|do not|doesn't|don't|did not|not (?:mention|specify|describe|state|say|"
+    r"include|give|provide)|no (?:mention|information|details?|data)|only (?:specify|specifies|"
+    r"mention|mentions|give|gives|state|states|note|notes)|nothing (?:on|about))\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class ClaimSupport:
+    text: str
+    source_ids: tuple[str, ...]
+    score: float | None  # share of content words in the cited passages; None if skipped
+    # Why a sentence was not checked: "absence" (says what the documents lack),
+    # "calculation" (a number in none of the answer's passages: computed, and checked by
+    # the arithmetic and number checks; a number found only in another passage than the
+    # cited one is scored, as it points to a wrong citation),
+    # "idea" (brainstorm answers), "heading" (a list's lead-in line), "unknown_source".
+    skipped: str | None = None
+
+    @property
+    def low(self) -> bool:
+        return self.score is not None and self.score < LOW_SUPPORT
+
+
+def check_claims(answer: str, passages: dict[str, str], mode: str) -> list[ClaimSupport]:
+    """Word-overlap support for each cited sentence of a verified answer. A list line is
+    scored on its own words: its lead-in ("The framework lists seven ... as follows:")
+    would dilute the share."""
+    from app.generation.calc import numbers_in  # noqa: PLC0415 — keep module light
+
+    results: list[ClaimSupport] = []
+    scorer = OverlapScorer()
+    in_passages = set().union(*(numbers_in(p) for p in passages.values())) if passages else set()
+    for claim in extract_claims(answer):
+        cited = [passages[i] for i in claim.source_ids if i in passages]
+        skipped = None
+        if mode == "brainstorm":
+            skipped = "idea"
+        elif len(cited) != len(claim.source_ids):
+            skipped = "unknown_source"
+        elif claim.text.endswith(":"):
+            skipped = "heading"
+        elif _ABSENCE.search(claim.text):
+            skipped = "absence"
+        elif numbers_in(claim.own_text) - in_passages:
+            skipped = "calculation"
+        score = None if skipped else scorer.score(claim.own_text, cited)
+        results.append(ClaimSupport(claim.text, claim.source_ids, score, skipped))
+    return results
 
 
 class SupportScorer(Protocol):
@@ -295,6 +361,23 @@ class RelevanceScorer:
             return 0.0
         raw = self._reranker.score(claim, passages).scores
         return max(1 / (1 + math.exp(-s)) for s in raw)
+
+
+class MeanScorer:
+    """The average of several scorers (word overlap catches a wrong or unrelated passage,
+    NLI a changed name or a wrong verdict; on the 2026-12-20 pairs their mean beat both)."""
+
+    def __init__(self, *scorers: SupportScorer) -> None:
+        self._scorers = scorers
+        self.name = "mean(" + ", ".join(s.name for s in scorers) + ")"
+
+    def score(self, claim: str, passages: list[str]) -> float:
+        return sum(s.score(claim, passages) for s in self._scorers) / len(self._scorers)
+
+    def warm_up(self) -> None:
+        for s in self._scorers:
+            if hasattr(s, "warm_up"):
+                s.warm_up()
 
 
 def _softmax(row: Any) -> list[float]:

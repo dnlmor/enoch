@@ -4,8 +4,10 @@ import numpy as np
 
 from app.generation.support import (
     Claim,
+    MeanScorer,
     NLIScorer,
     OverlapScorer,
+    check_claims,
     extract_claims,
     passage_sentences,
 )
@@ -28,16 +30,12 @@ def test_list_lines_inherit_their_lead_in_and_grouped_markers_are_split():
         "1. Valid and reliable [S1, S2]\n"
         "- **Safe**, secure and resilient [s3]\n"
     )
+    lead = "According to the framework, the characteristics include:"
     assert extract_claims(answer) == [
-        Claim(
-            "According to the framework, the characteristics include: Valid and reliable",
-            ("S1", "S2"),
-        ),
-        Claim(
-            "According to the framework, the characteristics include: Safe, secure and resilient",
-            ("S3",),
-        ),
+        Claim(f"{lead} Valid and reliable", ("S1", "S2"), lead),
+        Claim(f"{lead} Safe, secure and resilient", ("S3",), lead),
     ]
+    assert extract_claims(answer)[0].own_text == "Valid and reliable"
 
 
 def test_the_reasoning_section_is_not_checked():
@@ -131,3 +129,49 @@ def test_window_premise_joins_the_first_and_best_sentences_in_order():
     s.score("Northwind's pass gives 20 percent off", [passage])
     ((premise, _claim),) = s._model.calls[0]
     assert premise == "Northwind annual report. The pass gives 20 percent off."
+
+
+def test_mean_scorer_averages_its_parts():
+    combo = MeanScorer(OverlapScorer(), scorer(premise="window"))
+    passage = "Northwind annual report. The pass gives 20 percent off."
+    value = combo.score("The pass gives 20 percent off", [passage])
+    assert 0.98 < value <= 1.0
+    assert combo.name == "mean(overlap, nli:fake-nli:window:each)"
+
+
+PASSAGES = {
+    "S1": "Northwind annual report. The Student Pass gives a 20 percent discount to students.",
+    "S2": "Riverside results. Elena Ruiz won the 50 m freestyle in 25.30 seconds.",
+}
+
+
+def test_check_claims_scores_sentences_and_marks_low_support():
+    answer = (
+        "The Student Pass gives students a 20 percent discount [S1]. "
+        "Elena Ruiz won the 50 m freestyle [S1]."
+    )
+    first, second = check_claims(answer, PASSAGES, "lookup")
+    assert first.score == 1.0 and not first.low
+    assert second.low  # cited to the wrong passage
+    assert second.skipped is None
+
+
+def test_check_claims_skips_what_overlap_cannot_judge():
+    answer = (
+        "The race list:\n"
+        "- Elena Ruiz won the 50 m freestyle [S2]\n"
+        "The report does not mention a student discount for staff [S1]. "
+        "She was 0.22 seconds faster than second place [S2]."
+    )
+    claims = check_claims(answer, PASSAGES, "lookup")
+    assert [c.skipped for c in claims] == [None, "absence", "calculation"]
+    assert claims[0].score == 1.0  # the list line is scored without its lead-in
+    ideas = check_claims("Offer a bonus stamp for decaf [S1].", PASSAGES, "brainstorm")
+    assert ideas[0].skipped == "idea" and ideas[0].score is None
+    unknown = check_claims("Something [S9].", PASSAGES, "lookup")
+    assert unknown[0].skipped == "unknown_source"
+
+
+def test_a_lead_in_line_with_a_marker_is_a_heading():
+    (claim,) = check_claims("The plan lists these risks: [S1]\n", PASSAGES, "lookup")
+    assert claim.skipped == "heading"

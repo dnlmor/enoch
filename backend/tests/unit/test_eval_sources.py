@@ -40,3 +40,4 @@ def test_run_item_records_each_prompt_source_with_its_text(monkeypatch):
     assert first["id"] == "S1" and first["document"] == "plants"
     assert "sunlight" in first["text"] and first["pages"]
     assert result.search_ms is not None
+    assert result.claims_checked == 1 and result.low_support == []

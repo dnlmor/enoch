@@ -861,3 +861,61 @@ the model don't drop; bge-reranker-base meets the first, not the second. With an
 119/120, a full answer run could at best tie the baseline, so it was not run. The code
 stays (`RERANKER_MODEL=bge` to try it again, e.g. with a larger library). `fu-02` stays a
 known limit; rewriting follow-ups was already measured and rejected in 7d.
+
+## Milestone 10, step 2: claim-level support check (2026-12-20)
+
+Does a cited passage actually back its sentence? The citation checks prove that every
+`[S#]` names a passage the model was given and that every number is grounded, not that
+the passage says what the sentence says.
+
+**Labelled set** (`data/evaluation/support_pairs.json`, built by
+`python -m app.evaluation.support_eval build --runs support-a support-b`; references and
+claim text only, passages are read from the git-ignored runs). Runs `support-a` and
+`support-b` (all 120 items, qwen3.5:9b, reranker off) recorded each prompt source:
+120/120 correct outcomes. 197 cited claims (sentences or list lines, a list's lead-in
+prefixed): 160 supported, 1 real error (`jd-08-c1`: "the final exam counts the most,
+35%"; the group project is 40%), 36 `not_checkable` (11 statements about what the
+documents lack, 12 numbers Enoch calculated, 13 brainstorm ideas). One deliberately
+unsupported pair per claim: 53 cited to another passage of the same answer (`swap`), 41
+with a number or name changed (`altered`), 62 with a claim from another question
+(`other_item`); 5 ambiguous pairs excluded. Labels drafted by Claude; a 30-pair sample is
+for Daniel's review.
+
+**Scorers** (317 scored pairs; AUC = chance that a supported pair scores above an
+unsupported one; "caught" = unsupported pairs below the threshold that flags 2% of
+supported ones):
+
+| Scorer | AUC | Caught at 2% | swap | altered | other | ms/claim (M1 Pro GPU) |
+|---|---|---|---|---|---|---|
+| Word overlap | 0.908 | 69% | 0.982 | 0.675 | 1.000 | ~0 |
+| NLI small (nli-deberta-v3-small), whole passage | 0.703 | 18% | 0.783 | 0.646 | 0.676 | – |
+| NLI small, best single sentence | 0.756 | 13% | 0.804 | 0.719 | 0.745 | – |
+| NLI small, window | 0.853 | 32% | 0.915 | 0.730 | 0.886 | 44 |
+| NLI base (nli-deberta-v3-base), window | 0.894 | 42% | 0.942 | 0.780 | 0.928 | 54 |
+| Mean of overlap and NLI base | 0.934 | 73% | 0.987 | 0.768 | 0.998 | ~54 |
+
+- NLI on a whole passage says "neutral" even when the passage holds the exact sentence
+  (0.997 neutral; 0.972 entailment on that sentence alone): the models were trained on
+  short premises. Single sentences lose context ("Northwind's Student Pass" vs "- Student
+  Pass: ..."). The **window** premise (the passage's first sentence and its five sentences
+  sharing the most words with the claim, in order) works best. Sentence splitting joins
+  wrapped PDF lines and keeps decimals.
+- 15 of the 41 altered claims are already caught by the existing number check; on the
+  other 26, NLI base reaches 0.785 against 0.680 for overlap.
+- The real error `jd-08-c1` (right facts, wrong conclusion) is caught by no scorer at a
+  usable threshold: NLI base gives it 0.001, but correct sentences score that low too (its
+  2% threshold is 0.0003); overlap gives it 0.63.
+- Memory with both NLI models loaded: process peak 1.26 GB, PyTorch on the GPU 1.45 GB;
+  swap was already 9–16 GB during answer runs.
+
+**Decision (Daniel, 2026-12-20): word overlap only, shown in the answer trace, no warning
+on the answer** (`check_claims`, threshold 0.5). NLI's gain (+0.03 AUC, better on changed
+names) does not justify ~1 GB on a Mac that is already swapping, and no scorer catches
+Enoch's real error class. Rules: brainstorm answers, statements about what the documents
+lack, list lead-in lines and sentences with a number found in none of the answer's
+passages (calculations, checked by the number check) are not compared; a list line is
+scored without its lead-in. On the 197 real claims: 149 compared, 1 false flag
+(`br-01-c2`), 34 of 36 `not_checkable` skipped. Through the same rules: 41 of 53 swapped
+citations flagged; other-item and altered claims with numbers are skipped as
+calculations, which the number check removes in real answers. Eval runs now report cited
+sentences checked and those below the threshold.

@@ -55,6 +55,16 @@ class TracePassage(BaseModel):
     from_picture: bool = False
 
 
+class TraceClaim(BaseModel):
+    """One cited sentence and how many of its words its cited passages contain."""
+
+    text: str
+    sources: list[str]  # source ids as written, e.g. ["S1", "S3"]
+    score: float | None  # share of content words found; None when not checked
+    low: bool  # below the threshold: the cited passages may not support it
+    skipped: str | None  # absence, calculation, idea, heading, unknown_source
+
+
 class TraceChecks(BaseModel):
     outcome: str  # answered, partial, withheld, refused, no_sources
     reason: str | None  # abstention reason when withheld or refused
@@ -80,6 +90,7 @@ class Trace(BaseModel):
     rerank_ms: float | None = None
     passages: list[TracePassage]
     checks: TraceChecks
+    claims: list[TraceClaim] = []
 
 
 class RetrievalInfo(BaseModel):
@@ -204,6 +215,16 @@ def build_trace(r: ChatResult) -> Trace | None:
                 from_picture=PICTURE_LABEL in c.hit.text,
             )
             for c in t.candidates
+        ],
+        claims=[
+            TraceClaim(
+                text=c.text,
+                sources=list(c.source_ids),
+                score=None if c.score is None else round(c.score, 3),
+                low=c.low,
+                skipped=c.skipped,
+            )
+            for c in r.claim_support
         ],
         checks=TraceChecks(
             outcome=outcome,

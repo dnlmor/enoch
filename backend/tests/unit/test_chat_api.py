@@ -125,6 +125,20 @@ def test_the_answer_comes_with_its_retrieval_trace(ctx):
         "sentences_removed": 0,
         "truncated": False,
     }
+    (claim,) = trace["claims"]
+    assert claim["sources"] == ["S1"] and claim["skipped"] is None
+    assert 0.5 <= claim["score"] <= 1 and claim["low"] is False
+
+
+def test_a_sentence_with_few_words_from_its_passage_is_marked_low_in_the_trace(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = (
+        "Plants turn sunlight into chemical energy [S1]. "
+        "Quarterly revenue doubled across European markets [S1]."
+    )
+    claims = ask(client, "How do plants use sunlight?", [doc]).json()["trace"]["claims"]
+    assert [c["low"] for c in claims] == [False, True]
 
 
 def test_with_a_reranker_the_trace_shows_its_ranks(ctx):

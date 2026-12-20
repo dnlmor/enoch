@@ -40,6 +40,7 @@ from app.generation.prompts import (
     select_sources,
     self_correction_request,
 )
+from app.generation.support import ClaimSupport, check_claims
 from app.ingestion.embedder import Embedder
 from app.retrieval.reranker import Reranker
 from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
@@ -93,6 +94,8 @@ class ChatResult:
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
     # The passages put in the prompt, in order (for the retrieval trace).
     prompt_chunk_ids: tuple[UUID, ...] = ()
+    # Word-overlap support of each cited sentence (step 2, shown in the trace only).
+    claim_support: tuple[ClaimSupport, ...] = ()
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -257,8 +260,14 @@ def _grounded_answer(
         dropped_sentences=0,
         truncated=False,
     ):
+        support = (
+            ()
+            if abstained
+            else tuple(check_claims(answer, {s.source_id: s.hit.text for s in sources}, mode))
+        )
         done = time.perf_counter()
         return ChatResult(
+            claim_support=support,
             truncated=truncated,
             mode=mode,
             judgement_facts=judgement_facts,

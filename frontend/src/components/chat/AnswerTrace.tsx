@@ -61,6 +61,10 @@ export function AnswerTrace({
   const inPrompt = trace.passages.filter((p) => p.in_prompt).length
   const cited = trace.passages.filter((p) => p.cited).length
   const { checks } = trace
+  const claims = trace.claims ?? []
+  const compared = claims.filter((c) => c.score !== null)
+  const low = compared.filter((c) => c.low)
+  const notCompared = claims.length - compared.length
   const reranked = trace.reranker ? (trace.reranked ?? 0) : 0
   const truncated = trace.rerank_truncated ?? 0
   const model =
@@ -130,6 +134,35 @@ export function AnswerTrace({
                 ` ${checks.sentences_removed} sentence${checks.sentences_removed === 1 ? ' was' : 's were'} removed for unsupported numbers or wrong arithmetic.`}
               {checks.truncated && ' The answer reached the length limit and may be cut off.'}
             </Step>
+            {claims.length > 0 && (
+              <Step title="Compared sentences">
+                {compared.length} cited sentence{compared.length === 1 ? '' : 's'} compared word by
+                word with {compared.length === 1 ? 'its' : 'their'} passages
+                {notCompared > 0 &&
+                  ` (${notCompared} not compared: calculations, ideas or notes on what is missing)`}
+                .{' '}
+                {low.length === 0 ? (
+                  'Each shares most of its words with what it cites.'
+                ) : (
+                  <>
+                    {low.length === 1
+                      ? '1 shares few words with what it cites; check it against the passage:'
+                      : `${low.length} share few words with what they cite; check them against the passages:`}
+                    <ul className="mt-1 space-y-1">
+                      {low.map((c) => (
+                        <li key={c.text} className="text-zinc-900">
+                          “{c.text}”{' '}
+                          <span className="text-zinc-500 tabular-nums">
+                            {c.sources.join(', ')} · {Math.round((c.score ?? 0) * 100)}% of its
+                            words
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Step>
+            )}
           </ol>
 
           <div className="mt-3 overflow-x-auto">

@@ -161,6 +161,40 @@ describe('ChatMessage', () => {
     expect(cells[3]).toHaveTextContent('1') // reranker rank
   })
 
+  it('lists sentences whose cited passages share few of their words', () => {
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 1,
+      hybrid: false,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 4,
+      keyword_candidates: 0,
+      removed_as_redundant: 0,
+      passages: [],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: null,
+        sentences_removed: 0,
+        truncated: false,
+      },
+      claims: [
+        { text: 'Revenue grew.', sources: ['S1'], score: 1, low: false, skipped: null },
+        { text: 'Margins doubled.', sources: ['S2'], score: 0.25, low: true, skipped: null },
+        { text: 'It is 59%.', sources: ['S1'], score: null, low: false, skipped: 'calculation' },
+      ],
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('2 cited sentences compared word by word')
+    expect(panel).toHaveTextContent('(1 not compared')
+    expect(panel).toHaveTextContent('1 shares few words with what it cites')
+    expect(panel).toHaveTextContent('“Margins doubled.” S2 · 25% of its words')
+  })
+
   it('shows no trace button for saved answers without a trace', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()
