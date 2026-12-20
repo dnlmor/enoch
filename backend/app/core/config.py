@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.generation.options import GenerationOptions
 from app.ingestion.chunker import ChunkingConfig
+from app.retrieval.reranker import resolve_reranker_name
 from app.retrieval.settings import RetrievalSettings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -91,6 +92,10 @@ class Settings(BaseSettings):
     max_documents_per_query: int = Field(default=50, ge=1, le=500)
     # Combine vector search with keyword (full-text) search.
     retrieval_hybrid: bool = True
+    # Cross-encoder reranker (Milestone 10): "" = off, "minilm", "bge", or a Hugging Face
+    # model id. Re-scores the best RETRIEVAL_RERANK_CANDIDATES merged candidates.
+    reranker_model: str = ""
+    retrieval_rerank_candidates: int = Field(default=20, ge=1, le=100)
     # Put the question before the sources as well as after them in the prompt.
     prompt_question_first: bool = True
     # Follow-up questions: "context" (previous question helps the search, last turns in
@@ -160,7 +165,13 @@ class Settings(BaseSettings):
             max_distance=self.retrieval_max_distance,
             max_documents=self.max_documents_per_query,
             hybrid=self.retrieval_hybrid,
+            rerank_candidates=self.retrieval_rerank_candidates,
         )
+
+    @property
+    def reranker_name(self) -> str:
+        """The Hugging Face id of the reranker, or "" when reranking is off."""
+        return resolve_reranker_name(self.reranker_model)
 
     @property
     def generation(self) -> GenerationOptions:

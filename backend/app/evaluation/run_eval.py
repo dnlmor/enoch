@@ -53,6 +53,7 @@ from app.generation.prompts import REASONING_HEADING
 from app.ingestion.embedder import SentenceTransformerEmbedder
 from app.ingestion.pictures import PICTURE_LABEL
 from app.ingestion.validation import validate_upload
+from app.retrieval.reranker import CrossEncoderReranker, Reranker
 from app.retrieval.retriever import retrieve
 from app.services.chat_service import answer_question, retrieval_plan
 from app.services.ingestion_service import PictureSettings, process_document
@@ -137,6 +138,10 @@ class ItemResult:
     expected_mode: str | None = None
     # A cited passage holds a model-written picture description (the answer is flagged).
     from_picture: bool = False
+    # Retrieval-only timings (the top-10 search for the recall metrics), every run.
+    search_ms: float | None = None
+    rerank_ms: float | None = None
+    rerank_truncated: int = 0  # reranked passages cut at the cross-encoder's length limit
 
 
 def main() -> None:
@@ -165,6 +170,9 @@ def main() -> None:
         embedder = SentenceTransformerEmbedder(
             settings.embedding_model, batch_size=settings.embedding_batch_size
         )
+        reranker = CrossEncoderReranker(settings.reranker_name) if settings.reranker_name else None
+        if reranker is not None:
+            reranker.warm_up()  # so model loading is not counted in the first item's time
         llm = None
         if not args.retrieval_only:
             llm = OllamaClient(
@@ -198,6 +206,7 @@ def main() -> None:
                 settings,
                 args.followup,
                 seed=args.seed,
+                reranker=reranker,
             )
             for item in benchmark.items
         ]
@@ -262,6 +271,14 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--chunk-target", type=int, help="override chunk target tokens")
     parser.add_argument("--chunk-overlap", type=int, help="override chunk overlap tokens")
+    parser.add_argument(
+        "--reranker",
+        help="cross-encoder reranker: none, minilm, bge, or a Hugging Face model id "
+        "(default: RERANKER_MODEL)",
+    )
+    parser.add_argument(
+        "--rerank-candidates", type=int, help="how many merged candidates to re-score"
+    )
     return parser.parse_args()
 
 
@@ -299,6 +316,10 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["chunk_target_tokens"] = args.chunk_target
     if args.chunk_overlap is not None:
         update["chunk_overlap_tokens"] = args.chunk_overlap
+    if args.reranker is not None:
+        update["reranker_model"] = args.reranker
+    if args.rerank_candidates:
+        update["retrieval_rerank_candidates"] = args.rerank_candidates
     return settings.model_copy(update=update) if update else settings
 
 
@@ -390,6 +411,7 @@ def _run_item(
     settings: Settings,
     followup: str = "rewrite",
     seed: int = EVAL_SEED,
+    reranker: Reranker | None = None,
 ) -> ItemResult:
     key_of = {v: k for k, v in doc_ids.items()}
     strict = []
@@ -416,7 +438,13 @@ def _run_item(
         question=search_query,
         settings=settings.retrieval,
         top_k=RETRIEVAL_DEPTH,
+        reranker=reranker,
     )
+    result.search_ms = round(retrieval.duration_ms, 1)
+    if "rerank" in retrieval.timings_ms:
+        result.rerank_ms = round(retrieval.timings_ms["rerank"], 1)
+    if retrieval.trace is not None:
+        result.rerank_truncated = retrieval.trace.rerank_truncated
     ranked = [
         Passage(key_of[r.hit.document_id], tuple(r.hit.page_numbers), r.hit.text)
         for r in retrieval.results
@@ -446,6 +474,7 @@ def _run_item(
             settings=settings.retrieval,
             top_k=plan_k,
             cover_every_document=cover,
+            reranker=reranker,
         )
         result.prompt_recall = evidence_recall(
             [
@@ -473,6 +502,7 @@ def _run_item(
             history=history,
             followup="context" if followup == "none" else followup,
             general_knowledge=item.general_knowledge,
+            reranker=reranker,
         )
     except Exception as exc:  # a failed item must not stop the whole run
         result.error = f"{type(exc).__name__}: {exc}"
@@ -550,6 +580,11 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
             mean(r.strict_recall_curve[k] for r in answerable if r.strict_recall_curve)
             for k in range(RETRIEVAL_DEPTH)
         ],
+        "search_ms_p50": percentile([r.search_ms for r in results if r.search_ms], 0.5),
+        "search_ms_p90": percentile([r.search_ms for r in results if r.search_ms], 0.9),
+        "rerank_ms_p50": percentile([r.rerank_ms for r in results if r.rerank_ms], 0.5),
+        "rerank_ms_p90": percentile([r.rerank_ms for r in results if r.rerank_ms], 0.9),
+        "rerank_truncated": sum(r.rerank_truncated for r in results),
     }
     if generated:
         gen_answerable = [r for r in answerable if r.outcome is not None]
@@ -634,6 +669,7 @@ def _report(args, settings, benchmark, ingest_info, results) -> dict[str, Any]:
             "picture_descriptions": settings.picture_descriptions and not args.retrieval_only,
             "chunking": asdict(settings.chunking),
             "retrieval": asdict(settings.retrieval),
+            "reranker": settings.reranker_name or None,
             "generation": asdict(settings.generation),
             "seed": None if args.retrieval_only else args.seed,
             "all_documents": args.all_documents,
@@ -709,6 +745,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         "",
         f"Chunking {cfg['chunking']} · retrieval top_k={cfg['retrieval']['top_k']}"
         + f" · hybrid={'on' if cfg['retrieval']['hybrid'] else 'off'}"
+        + f" · reranker={cfg.get('reranker') or 'off'}"
+        + (f" ({cfg['retrieval']['rerank_candidates']} candidates)" if cfg.get("reranker") else "")
         + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),
         "",
@@ -722,6 +760,13 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         lines += ["| k | " + " | ".join(str(k) for k in range(1, len(curve) + 1)) + " |"]
         lines += ["|---" * (len(curve) + 1) + "|"]
         lines += ["| recall | " + " | ".join(_fmt(v) for v in curve) + " |"]
+    search = _fmt(s.get("search_ms_p50"), False), _fmt(s.get("search_ms_p90"), False)
+    lines += ["", "| Search, top 10 (ms) | p50 | p90 |", "|---|---|---|"]
+    lines.append(f"| Whole search | {search[0]} | {search[1]} |")
+    if s.get("rerank_ms_p50") is not None:
+        rerank = _fmt(s.get("rerank_ms_p50"), False), _fmt(s.get("rerank_ms_p90"), False)
+        lines.append(f"| of which reranking | {rerank[0]} | {rerank[1]} |")
+        lines.append(f"| Reranked passages cut at the length limit | {s['rerank_truncated']} | |")
     if "total_ms_p50" in s:
         lines += ["", "| Time (ms) | p50 | p90 |", "|---|---|---|"]
         for key, name in MS_KEYS:

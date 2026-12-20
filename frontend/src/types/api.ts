@@ -42,6 +42,10 @@ export interface TracePassage {
   vector_rank: number | null
   keyword_rank: number | null
   fused_score: number | null
+  /** Position after the cross-encoder reranker; null if it did not re-score this one. */
+  rerank_rank?: number | null
+  /** The reranker's raw score (higher = more relevant). */
+  rerank_score?: number | null
   selected: boolean
   reason: 'ranked' | 'fair_share' | 'named_document' | 'every_document' | null
   in_prompt: boolean
@@ -59,6 +63,11 @@ export interface AnswerTrace {
   vector_candidates: number
   keyword_candidates: number
   removed_as_redundant: number
+  /** Cross-encoder model name; null when reranking is off. */
+  reranker?: string | null
+  reranked?: number
+  rerank_truncated?: number
+  rerank_ms?: number | null
   passages: TracePassage[]
   checks: {
     outcome: 'answered' | 'partial' | 'withheld' | 'refused' | 'no_sources'

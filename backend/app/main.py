@@ -20,6 +20,7 @@ from app.db.documents import PostgresDocumentRepository
 from app.db.pool import create_pool
 from app.generation.llm_client import OllamaClient
 from app.ingestion.embedder import SentenceTransformerEmbedder
+from app.retrieval.reranker import CrossEncoderReranker, Reranker
 from app.storage.local import LocalFileStorage
 
 logger = logging.getLogger(__name__)
@@ -28,11 +29,16 @@ logger = logging.getLogger(__name__)
 _MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 
-def _warm_up(embedder: SentenceTransformerEmbedder) -> None:
+def _warm_up(embedder: SentenceTransformerEmbedder, reranker: Reranker | None) -> None:
     try:
         embedder.warm_up()
     except Exception as exc:  # noqa: BLE001 — warm-up is an optimisation, never fatal
         logger.warning("Embedding warm-up failed: %s", type(exc).__name__)
+    if reranker is not None:
+        try:
+            reranker.warm_up()
+        except Exception as exc:  # noqa: BLE001 — never fatal; the first question loads it
+            logger.warning("Reranker warm-up failed: %s", type(exc).__name__)
 
 
 @asynccontextmanager
@@ -47,6 +53,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.embedding_model, batch_size=settings.embedding_batch_size
     )
     app.state.embedder = embedder
+    reranker = CrossEncoderReranker(settings.reranker_name) if settings.reranker_name else None
+    app.state.reranker = reranker
     llm = OllamaClient(
         settings.ollama_base_url,
         settings.ollama_model,
@@ -56,7 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.embedding_warmup:
         # Background thread: the API accepts requests immediately; a question
         # that arrives during warm-up simply waits for the same model load.
-        threading.Thread(target=_warm_up, args=(embedder,), daemon=True).start()
+        threading.Thread(target=_warm_up, args=(embedder, reranker), daemon=True).start()
     try:
         interrupted = PostgresDocumentRepository(pool).fail_interrupted()
         if interrupted:

@@ -9,6 +9,7 @@ from app.api.dependencies import (
     get_embedder,
     get_llm,
     get_owner_id,
+    get_reranker,
     get_storage,
 )
 from app.core.config import get_settings
@@ -17,6 +18,7 @@ from app.generation.prompts import ABSTENTION_MESSAGE
 from app.main import app
 from tests.fakes import (
     FakeLLM,
+    FakeReranker,
     InMemoryConversationRepository,
     InMemoryDocumentRepository,
     InMemoryStorage,
@@ -123,6 +125,21 @@ def test_the_answer_comes_with_its_retrieval_trace(ctx):
         "sentences_removed": 0,
         "truncated": False,
     }
+
+
+def test_with_a_reranker_the_trace_shows_its_ranks(ctx):
+    client, _, llm = ctx
+    reranker = FakeReranker(preferred=("sunlight",))
+    app.dependency_overrides[get_reranker] = lambda: reranker
+    doc = upload(client, PAGES)
+    llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+
+    trace = ask(client, "How do plants use sunlight?", [doc]).json()["trace"]
+
+    assert trace["reranker"] == "fake-reranker" and trace["reranked"] == 1
+    (passage,) = trace["passages"]
+    assert passage["rerank_rank"] == 1 and passage["rerank_score"] == 1.0
+    assert len(reranker.calls) == 1
 
 
 def test_a_withheld_answer_says_why_in_its_trace(ctx):

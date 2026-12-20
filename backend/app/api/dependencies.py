@@ -14,6 +14,7 @@ from app.db.documents import DocumentRepository, PostgresDocumentRepository
 from app.generation.llm_client import ChatModel
 from app.generation.pictures import PictureDescriber
 from app.ingestion.embedder import Embedder
+from app.retrieval.reranker import Reranker
 from app.services.ingestion_service import PictureSettings
 from app.storage.base import FileStorage
 
@@ -37,6 +38,11 @@ def get_storage(request: Request) -> FileStorage:
 
 def get_embedder(request: Request) -> Embedder:
     return request.app.state.embedder
+
+
+def get_reranker(request: Request) -> Reranker | None:
+    # None when RERANKER_MODEL is empty (reranking off), and in tests that don't set it.
+    return getattr(request.app.state, "reranker", None)
 
 
 def get_llm(request: Request) -> ChatModel:
@@ -65,6 +71,7 @@ Repository = Annotated[DocumentRepository, Depends(get_document_repository)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
 Conversations = Annotated[ConversationRepository, Depends(get_conversation_repository)]
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+RerankerDep = Annotated[Reranker | None, Depends(get_reranker)]
 LLM = Annotated[ChatModel, Depends(get_llm)]
 Pictures = Annotated[PictureSettings, Depends(get_picture_settings)]
 AppSettings = Annotated[Settings, Depends(get_settings)]

@@ -41,6 +41,7 @@ from app.generation.prompts import (
     self_correction_request,
 )
 from app.ingestion.embedder import Embedder
+from app.retrieval.reranker import Reranker
 from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,7 @@ def _grounded_answer(
     on_stage: StageCallback | None = None,
     history: Sequence[Turn] = (),
     followup: FollowupMode = "rewrite",
+    reranker: Reranker | None = None,
 ) -> ChatResult:
     """`on_stage` is called as each real stage begins (used for UI progress).
 
@@ -218,6 +220,7 @@ def _grounded_answer(
         settings=retrieval_settings,
         top_k=top_k,
         cover_every_document=cover,
+        reranker=reranker,
     )
     t_retrieved = time.perf_counter()
     hits = [r.hit for r in retrieval.results]

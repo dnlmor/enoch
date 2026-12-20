@@ -38,8 +38,13 @@ function seconds(ms: number | undefined) {
   return ms === undefined ? null : `${(ms / 1000).toFixed(1)} s`
 }
 
-function rank(value: number | null) {
-  return value === null ? '–' : value
+function rank(value: number | null | undefined) {
+  return value === null || value === undefined ? '–' : value
+}
+
+/** "cross-encoder/ms-marco-MiniLM-L6-v2" → "ms-marco-MiniLM-L6-v2". */
+function modelName(name: string) {
+  return name.split('/').pop() ?? name
 }
 
 /** "How Enoch found this answer": the real retrieval and checking steps, on request. */
@@ -56,6 +61,8 @@ export function AnswerTrace({
   const inPrompt = trace.passages.filter((p) => p.in_prompt).length
   const cited = trace.passages.filter((p) => p.cited).length
   const { checks } = trace
+  const reranked = trace.reranker ? (trace.reranked ?? 0) : 0
+  const truncated = trace.rerank_truncated ?? 0
   const model =
     timings?.llm_prompt_eval !== undefined && timings?.llm_decode !== undefined
       ? `${seconds(timings.llm_prompt_eval)} reading the prompt, ${seconds(timings.llm_decode)} writing`
@@ -88,6 +95,17 @@ export function AnswerTrace({
               {trace.hybrid && <> and by keywords ({trace.keyword_candidates} candidates)</>}
               {trace.hybrid && ', the two rankings merged'}.
             </Step>
+            {trace.reranker && (
+              <Step
+                title="Re-ranked"
+                time={trace.rerank_ms == null ? null : seconds(trace.rerank_ms)}
+              >
+                The best {reranked} candidate{reranked === 1 ? '' : 's'} re-scored by{' '}
+                {modelName(trace.reranker)}, which reads the question and each passage together.
+                {truncated > 0 &&
+                  ` ${truncated} long passage${truncated === 1 ? ' was' : 's were'} cut at its length limit.`}
+              </Step>
+            )}
             <Step title="Selected passages">
               {selected.length} kept, at most {trace.top_k}
               {trace.removed_as_redundant > 0 &&
@@ -133,6 +151,11 @@ export function AnswerTrace({
                       Keywords
                     </th>
                   )}
+                  {trace.reranker && (
+                    <th scope="col" className="py-1 pr-3 font-medium tabular-nums">
+                      Re-ranked
+                    </th>
+                  )}
                   <th scope="col" className="py-1 pr-3 font-medium tabular-nums">
                     Similarity
                   </th>
@@ -156,6 +179,9 @@ export function AnswerTrace({
                     <td className="py-1.5 pr-3 tabular-nums">{rank(p.vector_rank)}</td>
                     {trace.hybrid && (
                       <td className="py-1.5 pr-3 tabular-nums">{rank(p.keyword_rank)}</td>
+                    )}
+                    {trace.reranker && (
+                      <td className="py-1.5 pr-3 tabular-nums">{rank(p.rerank_rank)}</td>
                     )}
                     <td className="py-1.5 pr-3 tabular-nums">{p.similarity.toFixed(2)}</td>
                     <td className="py-1.5">{status(p)}</td>

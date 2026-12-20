@@ -46,6 +46,8 @@ class TracePassage(BaseModel):
     vector_rank: int | None
     keyword_rank: int | None  # None: the keyword search did not find it
     fused_score: float | None  # reciprocal rank fusion score, hybrid search only
+    rerank_rank: int | None = None  # position after the reranker; None if not re-scored
+    rerank_score: float | None = None  # the reranker's raw score (higher = more relevant)
     selected: bool  # returned by retrieval
     reason: str | None  # ranked, fair_share, named_document, every_document
     in_prompt: bool  # given to the model (it fit the context budget)
@@ -72,6 +74,10 @@ class Trace(BaseModel):
     vector_candidates: int
     keyword_candidates: int
     removed_as_redundant: int
+    reranker: str | None = None  # cross-encoder model name; None when reranking is off
+    reranked: int = 0  # candidates the reranker scored
+    rerank_truncated: int = 0  # of those, cut at the model's length limit
+    rerank_ms: float | None = None
     passages: list[TracePassage]
     checks: TraceChecks
 
@@ -176,6 +182,10 @@ def build_trace(r: ChatResult) -> Trace | None:
         vector_candidates=t.vector_candidates,
         keyword_candidates=t.keyword_candidates,
         removed_as_redundant=r.retrieval.removed_as_redundant,
+        reranker=t.reranker,
+        reranked=t.reranked,
+        rerank_truncated=t.rerank_truncated,
+        rerank_ms=None if t.rerank_ms is None else round(t.rerank_ms, 1),
         passages=[
             TracePassage(
                 chunk_id=c.hit.chunk_id,
@@ -185,6 +195,8 @@ def build_trace(r: ChatResult) -> Trace | None:
                 vector_rank=c.vector_rank,
                 keyword_rank=c.keyword_rank,
                 fused_score=None if c.fused_score is None else round(c.fused_score, 5),
+                rerank_rank=c.rerank_rank,
+                rerank_score=None if c.rerank_score is None else round(c.rerank_score, 4),
                 selected=c.selected,
                 reason=c.reason,
                 in_prompt=c.hit.chunk_id in in_prompt,

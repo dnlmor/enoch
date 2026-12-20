@@ -13,3 +13,6 @@ class RetrievalSettings:
     # Hybrid search: merge vector and keyword rankings with reciprocal rank fusion.
     hybrid: bool = False
     rrf_k: int = 60
+    # Cross-encoder reranking (on when a reranker is passed to retrieve()): how many of
+    # the merged candidates to re-score; never fewer than top_k.
+    rerank_candidates: int = 20

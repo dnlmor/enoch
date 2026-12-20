@@ -16,6 +16,7 @@ from app.api.dependencies import (
     ModelCallLimit,
     OwnerId,
     Repository,
+    RerankerDep,
 )
 from app.core.errors import AppError, LLMUnavailableAPIError, error_body
 from app.core.metrics import metrics
@@ -28,7 +29,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
 
 
-def _run(body, owner_id, repository, conversations, embedder, llm, settings, on_stage=None):
+def _run(
+    body, owner_id, repository, conversations, embedder, llm, settings, on_stage=None, reranker=None
+):
     """Answer one turn and save it to its conversation (a new one if none was given)."""
     history = load_history(conversations, owner_id, body.conversation_id, settings.history_turns)
     try:
@@ -46,6 +49,7 @@ def _run(body, owner_id, repository, conversations, embedder, llm, settings, on_
             history=history,
             followup=settings.followup_mode,
             general_knowledge=body.general_knowledge,
+            reranker=reranker,
         )
     except LLMUnavailableError as exc:
         metrics.count("chat.llm_unavailable")
@@ -93,6 +97,7 @@ def chat(
     repository: Repository,
     conversations: Conversations,
     embedder: EmbedderDep,
+    reranker: RerankerDep,
     llm: LLM,
     settings: AppSettings,
 ) -> ChatResponse:
@@ -100,7 +105,9 @@ def chat(
 
     The turn is saved to `conversation_id`, or to a new conversation if none is given.
     """
-    return _run(body, owner_id, repository, conversations, embedder, llm, settings)
+    return _run(
+        body, owner_id, repository, conversations, embedder, llm, settings, reranker=reranker
+    )
 
 
 @router.post("/chat/stages", dependencies=[ModelCallLimit])
@@ -110,6 +117,7 @@ def chat_with_stages(
     repository: Repository,
     conversations: Conversations,
     embedder: EmbedderDep,
+    reranker: RerankerDep,
     llm: LLM,
     settings: AppSettings,
 ) -> StreamingResponse:
@@ -137,6 +145,7 @@ def chat_with_stages(
                 llm,
                 settings,
                 on_stage=lambda stage: events.put({"type": "stage", "stage": stage}),
+                reranker=reranker,
             )
             events.put({"type": "result", "data": response.model_dump(mode="json")})
         except AppError as exc:

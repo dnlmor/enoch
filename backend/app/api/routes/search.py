@@ -3,7 +3,7 @@ which chunks a question retrieves (and why) before generation exists."""
 
 from fastapi import APIRouter
 
-from app.api.dependencies import AppSettings, EmbedderDep, OwnerId, Repository
+from app.api.dependencies import AppSettings, EmbedderDep, OwnerId, Repository, RerankerDep
 from app.retrieval.retriever import retrieve
 from app.schemas.search import SearchRequest, SearchResponse
 
@@ -16,6 +16,7 @@ def search(
     owner_id: OwnerId,
     repository: Repository,
     embedder: EmbedderDep,
+    reranker: RerankerDep,
     settings: AppSettings,
 ) -> SearchResponse:
     result = retrieve(
@@ -26,5 +27,6 @@ def search(
         question=body.question,
         settings=settings.retrieval,
         top_k=body.top_k,
+        reranker=reranker,
     )
     return SearchResponse.from_result(body.question, body.top_k or settings.retrieval_top_k, result)

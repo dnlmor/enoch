@@ -399,3 +399,24 @@ class InMemoryConversationRepository:
         )
         self.summaries[document_id] = (owner_id, record)
         return record
+
+
+class FakeReranker:
+    """Scores a passage by how many of the `preferred` words it contains (ties: 0)."""
+
+    model_name = "fake-reranker"
+
+    def __init__(self, preferred: tuple[str, ...] = (), truncated: int = 0) -> None:
+        self.preferred = tuple(w.lower() for w in preferred)
+        self.truncated = truncated
+        self.calls: list[tuple[str, list[str]]] = []
+
+    def score(self, question, passages):
+        from app.retrieval.reranker import RerankScores  # noqa: PLC0415
+
+        self.calls.append((question, list(passages)))
+        scores = [float(sum(w in p.lower() for w in self.preferred)) for p in passages]
+        return RerankScores(scores, self.truncated)
+
+    def warm_up(self) -> None:
+        pass

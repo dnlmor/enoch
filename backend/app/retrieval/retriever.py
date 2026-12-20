@@ -7,6 +7,7 @@ Security rules enforced here (and again in SQL):
 - only 'ready' documents can be searched.
 """
 
+import logging
 import re
 import time
 from collections.abc import Callable
@@ -16,9 +17,12 @@ from uuid import UUID
 from app.core.errors import DocumentNotReadyError, NoDocumentsSelectedError, NotFoundError
 from app.db.documents import ChunkHit, DocumentRepository
 from app.ingestion.embedder import Embedder
+from app.retrieval.reranker import Reranker
 from app.retrieval.settings import RetrievalSettings
 
 __all__ = ["RetrievalSettings", "reciprocal_rank_fusion", "remove_redundant", "retrieve"]
+
+logger = logging.getLogger(__name__)
 
 _WORD = re.compile(r"\w+")
 SHINGLE_SIZE = 5
@@ -37,6 +41,8 @@ class TraceCandidate:
     vector_rank: int | None  # position in the vector (meaning) search, 1 = best
     keyword_rank: int | None  # position in the keyword search; None if not found there
     fused_score: float | None  # reciprocal rank fusion score (hybrid search)
+    rerank_rank: int | None  # position after the cross-encoder; None if not re-scored
+    rerank_score: float | None  # the cross-encoder's raw score (higher = more relevant)
     selected: bool  # among the passages retrieval returned
     reason: str | None  # why selected: ranked, fair_share, named_document, every_document
 
@@ -50,6 +56,10 @@ class RetrievalTrace:
     vector_candidates: int
     keyword_candidates: int
     candidates: list[TraceCandidate]
+    reranker: str | None = None  # model name when reranking was on
+    reranked: int = 0  # candidates the reranker scored
+    rerank_truncated: int = 0  # of those, pairs cut at the model's length limit
+    rerank_ms: float | None = None
 
 
 @dataclass(frozen=True)
@@ -84,9 +94,14 @@ def retrieve(
     settings: RetrievalSettings,
     top_k: int | None = None,
     cover_every_document: bool = False,
+    reranker: Reranker | None = None,
 ) -> RetrievalResult:
     """`cover_every_document` (questions about several documents as a set): each
-    selected document gets its best passage for the question, as a named document does."""
+    selected document gets its best passage for the question, as a named document does.
+
+    With a `reranker`, the best `settings.rerank_candidates` of the merged ranking (at
+    least k) are re-scored by the cross-encoder and reordered before near-duplicate
+    removal and the per-document rules; the rest keep their order after them."""
     started = time.perf_counter()
     selected = list(dict.fromkeys(document_ids))  # de-duplicate, keep order
     if not selected:
@@ -132,6 +147,26 @@ def retrieve(
         for h in candidates
         if settings.max_distance is None or h.distance <= settings.max_distance
     ]
+    rerank_ranks: dict[UUID, int] = {}
+    rerank_scores: dict[UUID, float] = {}
+    rerank_truncated = 0
+    if reranker is not None and within:
+        t3 = time.perf_counter()
+        head = within[: max(settings.rerank_candidates, k)]
+        scored = reranker.score(question, [h.text for h in head])
+        order = sorted(range(len(head)), key=lambda i: (-scored.scores[i], i))
+        head = [head[i] for i in order]
+        rerank_scores = {h.chunk_id: scored.scores[i] for h, i in zip(head, order, strict=True)}
+        rerank_ranks = {h.chunk_id: n for n, h in enumerate(head, start=1)}
+        rerank_truncated = scored.truncated
+        within = head + within[len(head) :]
+        timings["rerank"] = (time.perf_counter() - t3) * 1000
+        if rerank_truncated:
+            logger.info(
+                "Reranker: %d of %d passages cut at the length limit",
+                rerank_truncated,
+                len(head),
+            )
     if cover_every_document and len(selected) > 1:
         # A fair share for each document: they take turns adding their next-best passage
         # (in rank order) until k, so one long document cannot fill every slot.
@@ -167,7 +202,10 @@ def retrieve(
                 reasons.setdefault(h.chunk_id, "every_document")
 
     kept_ids = {h.chunk_id for h in kept}
-    shown = candidates[:TRACE_CANDIDATES]
+    within_ids = {h.chunk_id for h in within}
+    # Best first in the final order (after reranking), then any cut by distance.
+    in_order = within + [h for h in candidates if h.chunk_id not in within_ids]
+    shown = in_order[:TRACE_CANDIDATES]
     shown_ids = {h.chunk_id for h in shown}
     shown += [h for h in kept if h.chunk_id not in shown_ids]
     trace = RetrievalTrace(
@@ -177,12 +215,18 @@ def retrieve(
         every_document=cover_every_document and len(selected) > 1,
         vector_candidates=len(vector_ranks),
         keyword_candidates=len(keyword_ranks),
+        reranker=reranker.model_name if reranker is not None else None,
+        reranked=len(rerank_ranks),
+        rerank_truncated=rerank_truncated,
+        rerank_ms=timings.get("rerank"),
         candidates=[
             TraceCandidate(
                 hit=h,
                 vector_rank=vector_ranks.get(h.chunk_id),
                 keyword_rank=keyword_ranks.get(h.chunk_id),
                 fused_score=fused.get(h.chunk_id),
+                rerank_rank=rerank_ranks.get(h.chunk_id),
+                rerank_score=rerank_scores.get(h.chunk_id),
                 selected=h.chunk_id in kept_ids,
                 reason=reasons.get(h.chunk_id) if h.chunk_id in kept_ids else None,
             )

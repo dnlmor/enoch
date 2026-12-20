@@ -111,6 +111,56 @@ describe('ChatMessage', () => {
     expect(rows[2]).toHaveTextContent('Not selected')
   })
 
+  it('shows the reranking step and column when a reranker was used', () => {
+    const passage = {
+      chunk_id: 'c1',
+      filename: 'report.pdf',
+      page_numbers: [2],
+      similarity: 0.6,
+      vector_rank: 4,
+      keyword_rank: null,
+      fused_score: 0.02,
+      rerank_rank: 1,
+      rerank_score: 8.6,
+      selected: true,
+      reason: 'ranked' as const,
+      in_prompt: true,
+      cited: true,
+    }
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 1,
+      hybrid: true,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 20,
+      keyword_candidates: 8,
+      removed_as_redundant: 0,
+      reranker: 'cross-encoder/ms-marco-MiniLM-L6-v2',
+      reranked: 20,
+      rerank_truncated: 2,
+      rerank_ms: 140,
+      passages: [passage],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: null,
+        sentences_removed: 0,
+        truncated: false,
+      },
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('The best 20 candidates re-scored by ms-marco-MiniLM-L6-v2')
+    expect(panel).toHaveTextContent('2 long passages were cut')
+    expect(within(panel).getByRole('columnheader', { name: 'Re-ranked' })).toBeInTheDocument()
+    const cells = within(within(panel).getAllByRole('row')[1]).getAllByRole('cell')
+    expect(cells[1]).toHaveTextContent('4') // meaning rank
+    expect(cells[3]).toHaveTextContent('1') // reranker rank
+  })
+
   it('shows no trace button for saved answers without a trace', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()
