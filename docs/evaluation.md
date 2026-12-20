@@ -815,3 +815,49 @@ document-by-document answers cite more passages than the answer key lists (`rs-0
 (`br-01`), vague comparisons (`md-03`), unreliable general knowledge (labelled),
 run-to-run variation in notes (`rg-04`), citations that prove a passage exists but not
 that it supports every clause.
+
+## Milestone 10, step 1: cross-encoder reranker (2026-12-20, M1 Pro, retrieval only)
+
+The best 20 merged candidates (vector + keyword, RRF) are re-scored by a cross-encoder
+before near-duplicate removal and the per-document rules (`app/retrieval/reranker.py`,
+`RERANKER_MODEL`, `RETRIEVAL_RERANK_CANDIDATES`). Compared on all 120 items,
+`--retrieval-only`, commit with the reranker off by default. Runs `rr-base-1`,
+`rr-base-2`, `rr-minilm`, `rr-bge` (own documents) and `rr-lib-base`, `rr-lib-minilm`,
+`rr-lib-bge` (`--all-documents`).
+
+Own documents:
+
+| | Strict recall@5 | Strict MRR | Strict recall@1 | Passages given to the model | Rerank p50 / p90 |
+|---|---|---|---|---|---|
+| No reranker (run 1) | 96% | 85% | 73% | 98% | – |
+| No reranker (run 2) | 96% | 86% | 74% | 98% | – |
+| ms-marco-MiniLM-L6-v2 | 94% | 87% | 76% | 95% | 42 / 144 ms |
+| bge-reranker-base | 96% | 89% | 78% | 96% | 111 / 793 ms |
+
+Whole library:
+
+| | Strict recall@5 | Strict MRR | Strict recall@1 | Passages given to the model | Rerank p50 / p90 |
+|---|---|---|---|---|---|
+| No reranker | 92% | 83% | 72% | 95% | – |
+| ms-marco-MiniLM-L6-v2 | 90% | 85% | 75% | 93% | 140 / 152 ms |
+| bge-reranker-base | 93% | 87% | 78% | 94% | 811 / 902 ms |
+
+Run-to-run variation is small: the two identical baseline runs differ on 3 items, MRR
+only. No passage was cut at the 512-token limit.
+
+- **MiniLM:** worse. It loses the answer passage for three Ragas term and formula
+  questions (`rg-03`, `rg-04`, `rg-07`); it gains `md-04`.
+- **bge-reranker-base:** better order (strict MRR +3–4 points, answer passage first
+  78% vs 73–74%; library mode gains `rg-04` and half of `md-03`), but two items no longer
+  get their answer passage in either mode: `fu-02` (the search text is the previous
+  question plus "How is the first one computed?"; the reranker cannot resolve "the first
+  one" and moves the page 3 passage from rank 3 to 7) and `br-01` (known limit; the
+  baseline's passage was at rank 10 of 10). It adds about 0.8 s with 20 candidates and
+  about 1.1 GB of weights.
+
+**Decision (Daniel, 2026-12-20): both rerankers off by default.** The rule was to keep a
+reranker only if strict recall@5 or MRR improves beyond noise *and* the passages given to
+the model don't drop; bge-reranker-base meets the first, not the second. With answers at
+119/120, a full answer run could at best tie the baseline, so it was not run. The code
+stays (`RERANKER_MODEL=bge` to try it again, e.g. with a larger library). `fu-02` stays a
+known limit; rewriting follow-ups was already measured and rejected in 7d.
