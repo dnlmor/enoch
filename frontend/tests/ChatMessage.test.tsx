@@ -4,6 +4,7 @@ import { ChatMessage, type Turn } from '../src/components/chat/ChatMessage'
 import { EvidenceProvider } from '../src/components/evidence/EvidenceContext'
 import { EvidenceRail } from '../src/components/evidence/EvidenceRail'
 import { ApiError } from '../src/services/api'
+import type { AnswerTrace } from '../src/types/api'
 import { ANSWER, json, mockApi, renderWithClient } from './utils'
 
 const base: Turn = {
@@ -47,6 +48,72 @@ describe('ChatMessage', () => {
   it('shows no picture note for ordinary passages', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByText(/rests on a picture/)).not.toBeInTheDocument()
+  })
+
+  it('opens the retrieval trace on request, with each step and passage', () => {
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 2,
+      hybrid: true,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 20,
+      keyword_candidates: 14,
+      removed_as_redundant: 1,
+      passages: [
+        {
+          chunk_id: 'c1',
+          filename: 'report.pdf',
+          page_numbers: [2, 3],
+          similarity: 0.81,
+          vector_rank: 1,
+          keyword_rank: 3,
+          fused_score: 0.032,
+          selected: true,
+          reason: 'ranked',
+          in_prompt: true,
+          cited: true,
+        },
+        {
+          chunk_id: 'c9',
+          filename: 'europe.pdf',
+          page_numbers: [7],
+          similarity: 0.42,
+          vector_rank: 9,
+          keyword_rank: null,
+          fused_score: 0.015,
+          selected: false,
+          reason: null,
+          in_prompt: false,
+          cited: false,
+        },
+      ],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: 'self_correction',
+        sentences_removed: 0,
+        truncated: false,
+      },
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+
+    const toggle = screen.getByRole('button', { name: 'How Enoch found this answer' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('2 documents searched by meaning (20 candidates)')
+    expect(panel).toHaveTextContent('by keywords (14 candidates)')
+    expect(panel).toHaveTextContent('changed its result midway')
+    const rows = within(panel).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('Top match, given to the model, cited')
+    expect(rows[2]).toHaveTextContent('Not selected')
+  })
+
+  it('shows no trace button for saved answers without a trace', () => {
+    render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()
   })
 
   it('merges adjacent markers from the same document into one chip', () => {

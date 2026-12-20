@@ -24,6 +24,34 @@ _WORD = re.compile(r"\w+")
 SHINGLE_SIZE = 5
 
 
+# Candidates shown in the "How Enoch found this answer" trace (the best of the merged
+# list, plus any passage added for a named or uncovered document).
+TRACE_CANDIDATES = 15
+
+
+@dataclass(frozen=True)
+class TraceCandidate:
+    """One passage considered for the answer, and how each search ranked it."""
+
+    hit: ChunkHit
+    vector_rank: int | None  # position in the vector (meaning) search, 1 = best
+    keyword_rank: int | None  # position in the keyword search; None if not found there
+    fused_score: float | None  # reciprocal rank fusion score (hybrid search)
+    selected: bool  # among the passages retrieval returned
+    reason: str | None  # why selected: ranked, fair_share, named_document, every_document
+
+
+@dataclass(frozen=True)
+class RetrievalTrace:
+    hybrid: bool
+    documents_searched: int
+    top_k: int
+    every_document: bool
+    vector_candidates: int
+    keyword_candidates: int
+    candidates: list[TraceCandidate]
+
+
 @dataclass(frozen=True)
 class RankedHit:
     rank: int
@@ -43,6 +71,7 @@ class RetrievalResult:
     removed_by_distance: int
     duration_ms: float
     timings_ms: dict[str, float] = field(default_factory=dict)
+    trace: RetrievalTrace | None = None
 
 
 def retrieve(
@@ -86,11 +115,16 @@ def retrieve(
     candidates = repository.search_chunks(owner_id, selected, query_vector, limit=limit)
     t2 = time.perf_counter()
     timings = {"embed_query": (t1 - t0) * 1000, "vector_search": (t2 - t1) * 1000}
+    vector_ranks = {h.chunk_id: i for i, h in enumerate(candidates, start=1)}
+    keyword_ranks: dict[UUID, int] = {}
+    fused: dict[UUID, float] = {}
     if settings.hybrid:
         keyword = repository.keyword_search_chunks(
             owner_id, selected, question, query_vector, limit=limit
         )
         timings["keyword_search"] = (time.perf_counter() - t2) * 1000
+        keyword_ranks = {h.chunk_id: i for i, h in enumerate(keyword, start=1)}
+        fused = rrf_scores([candidates, keyword], settings.rrf_k)
         candidates = reciprocal_rank_fusion([candidates, keyword], settings.rrf_k)
 
     within = [
@@ -103,8 +137,11 @@ def retrieve(
         # (in rank order) until k, so one long document cannot fill every slot.
         ordered, redundant = remove_redundant(within, len(within), settings.overlap_threshold)
         kept = _take_turns(ordered, selected, k)
+        first_reason = "fair_share"
     else:
         kept, redundant = remove_redundant(within, k, settings.overlap_threshold)
+        first_reason = "ranked"
+    reasons = {h.chunk_id: first_reason for h in kept}
     if len(selected) > 1:
 
         def best_in(doc_id: UUID, clause: str) -> ChunkHit | None:
@@ -122,8 +159,36 @@ def retrieve(
         kept = _include_named_documents(
             kept, question, repository.filenames(owner_id, selected), best_in
         )
+        for h in kept:
+            reasons.setdefault(h.chunk_id, "named_document")
         if cover_every_document:
             kept = _include_every_document(kept, selected, question, best_in)
+            for h in kept:
+                reasons.setdefault(h.chunk_id, "every_document")
+
+    kept_ids = {h.chunk_id for h in kept}
+    shown = candidates[:TRACE_CANDIDATES]
+    shown_ids = {h.chunk_id for h in shown}
+    shown += [h for h in kept if h.chunk_id not in shown_ids]
+    trace = RetrievalTrace(
+        hybrid=settings.hybrid,
+        documents_searched=len(selected),
+        top_k=k,
+        every_document=cover_every_document and len(selected) > 1,
+        vector_candidates=len(vector_ranks),
+        keyword_candidates=len(keyword_ranks),
+        candidates=[
+            TraceCandidate(
+                hit=h,
+                vector_rank=vector_ranks.get(h.chunk_id),
+                keyword_rank=keyword_ranks.get(h.chunk_id),
+                fused_score=fused.get(h.chunk_id),
+                selected=h.chunk_id in kept_ids,
+                reason=reasons.get(h.chunk_id) if h.chunk_id in kept_ids else None,
+            )
+            for h in shown
+        ],
+    )
 
     return RetrievalResult(
         results=[RankedHit(rank=i + 1, hit=h) for i, h in enumerate(kept)],
@@ -133,6 +198,7 @@ def retrieve(
         removed_by_distance=len(candidates) - len(within),
         duration_ms=(time.perf_counter() - started) * 1000,
         timings_ms=timings,
+        trace=trace,
     )
 
 
@@ -266,6 +332,15 @@ def _clause_naming(question: str, words: set[str]) -> str:
         if clause and _words_of(clause) & words:
             return clause
     return question
+
+
+def rrf_scores(rankings: list[list[ChunkHit]], k: int = 60) -> dict[UUID, float]:
+    """Each chunk's reciprocal rank fusion score (shown in the retrieval trace)."""
+    scores: dict[UUID, float] = {}
+    for ranking in rankings:
+        for rank, hit in enumerate(ranking, start=1):
+            scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + 1.0 / (k + rank)
+    return scores
 
 
 def reciprocal_rank_fusion(rankings: list[list[ChunkHit]], k: int = 60) -> list[ChunkHit]:

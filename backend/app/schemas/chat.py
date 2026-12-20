@@ -36,6 +36,46 @@ class Citation(BaseModel):
     from_picture: bool = False
 
 
+class TracePassage(BaseModel):
+    """A passage considered for the answer, and what happened to it."""
+
+    chunk_id: UUID
+    filename: str
+    page_numbers: list[int]
+    similarity: float  # 1 - cosine distance to the question (vector search)
+    vector_rank: int | None
+    keyword_rank: int | None  # None: the keyword search did not find it
+    fused_score: float | None  # reciprocal rank fusion score, hybrid search only
+    selected: bool  # returned by retrieval
+    reason: str | None  # ranked, fair_share, named_document, every_document
+    in_prompt: bool  # given to the model (it fit the context budget)
+    cited: bool  # cited by the verified answer
+    from_picture: bool = False
+
+
+class TraceChecks(BaseModel):
+    outcome: str  # answered, partial, withheld, refused, no_sources
+    reason: str | None  # abstention reason when withheld or refused
+    retry: str | None  # "arithmetic" or "self_correction" when the model was asked again
+    sentences_removed: int
+    truncated: bool
+
+
+class Trace(BaseModel):
+    """The "How Enoch found this answer" panel: every step from question to answer."""
+
+    mode: str  # how the question was routed
+    documents_searched: int
+    hybrid: bool
+    top_k: int
+    every_document: bool  # each selected document guaranteed a passage
+    vector_candidates: int
+    keyword_candidates: int
+    removed_as_redundant: int
+    passages: list[TracePassage]
+    checks: TraceChecks
+
+
 class RetrievalInfo(BaseModel):
     embedding_model: str
     candidates_considered: int
@@ -65,6 +105,8 @@ class ChatResponse(BaseModel):
     standalone_question: str | None = None
     # The model's general knowledge, unchecked against the documents; null unless asked.
     beyond_documents: str | None = None
+    # The retrieval and checking steps behind this answer (not stored with the chat).
+    trace: Trace | None = None
 
     @classmethod
     def from_result(
@@ -101,7 +143,64 @@ class ChatResponse(BaseModel):
             ),
             usage=Usage(prompt_tokens=r.prompt_tokens, completion_tokens=r.completion_tokens),
             timings_ms={k: round(v, 1) for k, v in r.timings_ms.items()},
+            trace=build_trace(r),
         )
+
+
+def _retry_kind(r: ChatResult) -> str | None:
+    if not r.repaired:
+        return None
+    return "self_correction" if r.self_corrected else "arithmetic"
+
+
+def build_trace(r: ChatResult) -> Trace | None:
+    t = r.retrieval.trace
+    if t is None:
+        return None
+    in_prompt = set(r.prompt_chunk_ids)
+    cited = {s.hit.chunk_id for s in r.citations}
+    if r.abstention_reason == "no_relevant_sources":
+        outcome = "no_sources"
+    elif r.abstention_reason == "model_abstained":
+        outcome = "refused"
+    elif r.abstained:
+        outcome = "withheld"
+    else:
+        outcome = "partial" if r.partial else "answered"
+    return Trace(
+        mode=r.mode,
+        documents_searched=t.documents_searched,
+        hybrid=t.hybrid,
+        top_k=t.top_k,
+        every_document=t.every_document,
+        vector_candidates=t.vector_candidates,
+        keyword_candidates=t.keyword_candidates,
+        removed_as_redundant=r.retrieval.removed_as_redundant,
+        passages=[
+            TracePassage(
+                chunk_id=c.hit.chunk_id,
+                filename=c.hit.filename,
+                page_numbers=c.hit.page_numbers,
+                similarity=round(1 - c.hit.distance, 4),
+                vector_rank=c.vector_rank,
+                keyword_rank=c.keyword_rank,
+                fused_score=None if c.fused_score is None else round(c.fused_score, 5),
+                selected=c.selected,
+                reason=c.reason,
+                in_prompt=c.hit.chunk_id in in_prompt,
+                cited=c.hit.chunk_id in cited,
+                from_picture=PICTURE_LABEL in c.hit.text,
+            )
+            for c in t.candidates
+        ],
+        checks=TraceChecks(
+            outcome=outcome,
+            reason=r.abstention_reason if r.abstained else None,
+            retry=_retry_kind(r),
+            sentences_removed=r.dropped_sentences,
+            truncated=r.truncated,
+        ),
+    )
 
 
 def _excerpt(text: str) -> str:

@@ -6,6 +6,7 @@ import { useEvidence } from '../../hooks/useEvidence'
 import { EnochMark } from '../ui/Icons'
 import { ErrorBanner } from '../ui/ErrorBanner'
 import { AnswerText } from './AnswerText'
+import { AnswerTrace } from './AnswerTrace'
 import { BeyondDocuments } from './BeyondDocuments'
 import { CoverageHeader } from './CoverageHeader'
 import { ProcessingState } from './ProcessingState'
@@ -90,6 +91,9 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
                 <BeyondDocuments text={turn.response.beyond_documents} />
               </div>
             )}
+            {turn.response.trace && (
+              <AnswerTrace trace={turn.response.trace} timings={turn.response.timings_ms} />
+            )}
           </div>
         ) : (
           <>
@@ -110,6 +114,9 @@ export function ChatMessage({ turn, onRetry }: { turn: Turn; onRetry: () => void
             />
             {turn.response.beyond_documents && (
               <BeyondDocuments text={turn.response.beyond_documents} />
+            )}
+            {turn.response.trace && (
+              <AnswerTrace trace={turn.response.trace} timings={turn.response.timings_ms} />
             )}
           </>
         )}

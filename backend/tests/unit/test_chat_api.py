@@ -105,6 +105,34 @@ def test_citations_built_on_a_picture_description_are_marked(ctx):
     assert message.citations[0]["from_picture"] is True  # kept when the chat is reopened
 
 
+def test_the_answer_comes_with_its_retrieval_trace(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = "Plants turn sunlight into chemical energy through photosynthesis [S1]."
+
+    trace = ask(client, "How do plants use sunlight?", [doc]).json()["trace"]
+
+    assert trace["mode"] == "lookup" and trace["documents_searched"] == 1
+    (passage,) = trace["passages"]  # both short pages are one chunk
+    assert passage["selected"] and passage["in_prompt"] and passage["cited"]
+    assert passage["vector_rank"] == 1 and 0 < passage["similarity"] <= 1
+    assert trace["checks"] == {
+        "outcome": "answered",
+        "reason": None,
+        "retry": None,
+        "sentences_removed": 0,
+        "truncated": False,
+    }
+
+
+def test_a_withheld_answer_says_why_in_its_trace(ctx):
+    client, _, llm = ctx
+    doc = upload(client, PAGES)
+    llm.reply = "Plants use sunlight."  # no citation
+    checks = ask(client, "How do plants use sunlight?", [doc]).json()["trace"]["checks"]
+    assert checks["outcome"] == "withheld" and checks["reason"] == "uncited_answer"
+
+
 def test_uncited_answer_is_replaced_by_the_abstention(ctx, caplog):
     client, _, llm = ctx
     doc = upload(client, PAGES)

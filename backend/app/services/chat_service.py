@@ -90,6 +90,8 @@ class ChatResult:
     judgement_facts_dropped: int = 0
     judgement_table: str | None = None  # the checked facts as given to the judge
     dropped_sentences: int = 0  # removed for unsupported numbers or wrong arithmetic
+    # The passages put in the prompt, in order (for the retrieval trace).
+    prompt_chunk_ids: tuple[UUID, ...] = ()
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -270,6 +272,7 @@ def _grounded_answer(
             not_covered=not_covered,
             citations=cited,
             sources_in_prompt=len(sources),
+            prompt_chunk_ids=tuple(s.hit.chunk_id for s in sources),
             retrieval=retrieval,
             model=llm.model_name,
             prompt_tokens=prompt_tokens,

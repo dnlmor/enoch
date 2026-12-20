@@ -333,3 +333,28 @@ def test_cover_every_document_shares_the_passages_fairly(repo):
     docs = [r.hit.document_id for r in result.results]
     assert docs.count(long_doc.id) == 2 and docs.count(other.id) == 2
     assert docs[0] == docs[2] and docs[1] == docs[3]  # they take turns
+
+
+def test_the_trace_shows_each_search_rank_and_why_a_passage_was_chosen(repo):
+    # Feature 7 ("How Enoch found this answer"): ranks from both searches, the fused
+    # score, and the reason each returned passage is there.
+    owner = uuid4()
+    ragas = ready_document(repo, owner, RAGAS, filename="ragas-2309.15217v2.pdf")
+    nist = ready_document(repo, owner, NIST, filename="nist-ai-rmf-1.0.pdf")
+    question = "What does Ragas call faithfulness, and what does NIST name first?"
+    settings = RetrievalSettings(top_k=3, candidate_multiplier=1)
+
+    result = search(repo, owner, [ragas.id, nist.id], question, settings)
+    trace = result.trace
+
+    assert not trace.hybrid and trace.documents_searched == 2 and trace.top_k == 3
+    selected = [c for c in trace.candidates if c.selected]
+    assert {c.hit.chunk_id for c in selected} == {r.hit.chunk_id for r in result.results}
+    reasons = {c.hit.document_id: c.reason for c in selected}
+    assert reasons[nist.id] == "named_document" and reasons[ragas.id] == "ranked"
+    assert all(c.reason is None for c in trace.candidates if not c.selected)
+    assert all(c.keyword_rank is None and c.fused_score is None for c in trace.candidates)
+
+    hybrid = search(repo, owner, [ragas.id], question, replace(settings, hybrid=True)).trace
+    first = next(c for c in hybrid.candidates if c.vector_rank == 1)
+    assert hybrid.hybrid and first.fused_score is not None and first.fused_score > 0

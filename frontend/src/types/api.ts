@@ -33,6 +33,42 @@ export interface Citation {
   from_picture?: boolean
 }
 
+export interface TracePassage {
+  chunk_id: string
+  filename: string
+  page_numbers: number[]
+  /** 1 − cosine distance to the question (meaning search). */
+  similarity: number
+  vector_rank: number | null
+  keyword_rank: number | null
+  fused_score: number | null
+  selected: boolean
+  reason: 'ranked' | 'fair_share' | 'named_document' | 'every_document' | null
+  in_prompt: boolean
+  cited: boolean
+  from_picture?: boolean
+}
+
+/** "How Enoch found this answer": the steps from question to verified answer. */
+export interface AnswerTrace {
+  mode: string
+  documents_searched: number
+  hybrid: boolean
+  top_k: number
+  every_document: boolean
+  vector_candidates: number
+  keyword_candidates: number
+  removed_as_redundant: number
+  passages: TracePassage[]
+  checks: {
+    outcome: 'answered' | 'partial' | 'withheld' | 'refused' | 'no_sources'
+    reason: string | null
+    retry: 'arithmetic' | 'self_correction' | null
+    sentences_removed: number
+    truncated: boolean
+  }
+}
+
 export interface ChatResponse {
   answer: string
   abstained: boolean
@@ -55,13 +91,20 @@ export interface ChatResponse {
   standalone_question: string | null
   /** The model's general knowledge, not checked against the documents; null unless asked. */
   beyond_documents: string | null
+  /** Retrieval and checking steps; only on live answers (not stored with the chat). */
+  trace?: AnswerTrace | null
 }
 
 /** The parts of an answer the chat shows; saved messages carry only these. */
 export type AnswerView = Pick<
   ChatResponse,
   'answer' | 'abstained' | 'abstention_reason' | 'partial' | 'not_covered' | 'citations'
-> & { standalone_question?: string | null; beyond_documents?: string | null }
+> & {
+  standalone_question?: string | null
+  beyond_documents?: string | null
+  trace?: AnswerTrace | null
+  timings_ms?: Record<string, number>
+}
 
 export interface ConversationSummary {
   id: string
