@@ -153,6 +153,7 @@ class ItemResult:
     # in the prompt (retrieved passages and their neighbours).
     neighbours_added: int = 0
     context_recall: float | None = None
+    no_direct_answer: bool = False  # nothing before "Reasoning:" (recorded, not withheld)
 
 
 def main() -> None:
@@ -576,6 +577,7 @@ def _run_item(
         for n, h in enumerate(chat.prompt_passages, start=1)
     ]
     result.neighbours_added = len(chat.neighbour_chunk_ids)
+    result.no_direct_answer = chat.no_direct_answer
     if strict:
         result.context_recall = evidence_recall(
             [
@@ -878,6 +880,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         or (r.mode is not None and r.mode != r.expected_mode)
         or r.truncated
         or r.low_support
+        or r.no_direct_answer
         or r.error
     ]
     if misses:
@@ -906,6 +909,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 problems.append("answer cut off at the token limit")
             for text in r.low_support:
                 problems.append(f"low support: {text[:80]!r}")
+            if r.no_direct_answer:
+                problems.append("no direct answer before 'Reasoning:'")
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

@@ -102,6 +102,8 @@ class ChatResult:
     # chunk ids that were added as neighbours of a retrieved passage (step 3).
     prompt_passages: tuple[ChunkHit, ...] = ()
     neighbour_chunk_ids: frozenset[UUID] = frozenset()
+    # The answer had nothing before "Reasoning:" (recorded; not withheld).
+    no_direct_answer: bool = False
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -280,6 +282,7 @@ def _grounded_answer(
         detail=None,
         dropped_sentences=0,
         truncated=False,
+        no_direct_answer=False,
     ):
         support = (
             ()
@@ -288,6 +291,7 @@ def _grounded_answer(
         )
         done = time.perf_counter()
         return ChatResult(
+            no_direct_answer=no_direct_answer,
             prompt_passages=tuple(s.hit for s in sources),
             neighbour_chunk_ids=neighbour_ids,
             claim_support=support,
@@ -434,6 +438,9 @@ def _grounded_answer(
         logger.info("%s answer: 'not covered' note kept but not marked partial", mode)
         partial = False
 
+    if validated.no_direct_answer:
+        logger.info("%s answer: nothing before 'Reasoning:' (kept)", mode)
+
     return result(
         validated.text,
         validated.abstained,
@@ -448,6 +455,7 @@ def _grounded_answer(
         truncated=response.truncated,
         detail=validated.detail,
         dropped_sentences=validated.dropped_sentences,
+        no_direct_answer=validated.no_direct_answer,
         llm_timings={
             k: v
             for k, v in (

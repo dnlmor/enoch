@@ -40,6 +40,9 @@ class ValidatedAnswer:
     dropped_reasoning: bool = False  # an uncited reasoning section was removed
     detail: str | None = None  # what exactly was wrong, for a repair request to the model
     dropped_sentences: int = 0  # sentences removed for unsupported numbers (last attempt)
+    # Nothing before "Reasoning:": the reasoning builds the answer itself (logged and
+    # recorded, not withheld; the prompt asks for a direct answer first).
+    no_direct_answer: bool = False
 
 
 def validate_answer(
@@ -92,7 +95,15 @@ def validate_answer(
         return _abstain("wrong_calculation", f"the calculation {wrong!r} is wrong")
     text, reasoning, dropped = _normalise_reasoning(text)
 
+    if _reasoning_only(text) and _concludes_no_basis(
+        _NOT_COVERED_NOTE.sub("", text.split(REASONING_HEADING, 1)[1])
+    ):
+        # "Reasoning: - No source mentions coaches ... - Therefore, there is no factual
+        # basis in the documents ..." (jd-10, 2026-12-21): a refusal, before the partial
+        # step turns a trailing gap sentence into a "not covered" note.
+        return _abstain("model_abstained", "reasoning only, concluding the documents give no basis")
     answered, partial, not_covered = _split_partial(text)
+    no_direct = _reasoning_only(answered)
     if _only_says_not_stated(answered):
         # "The documents do not state whether the exam is open book [S1][S2]." is a
         # refusal even with citations: it cites what the passages lack, not a fact.
@@ -141,6 +152,7 @@ def validate_answer(
         calculations=computed.calculations,
         dropped_reasoning=dropped,
         dropped_sentences=dropped_count,
+        no_direct_answer=no_direct,
     )
 
 
@@ -297,6 +309,39 @@ def _drop_sentences(text: str, is_bad) -> tuple[str, int]:
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
     return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
+
+
+# The reasoning's conclusion says the documents give nothing to answer with: "there is
+# no factual basis in the documents", "No source mentions coaches", "cannot be
+# determined from the sources", or a plain gap sentence ("the sources do not say ...").
+_NO_BASIS = re.compile(
+    rf"\bno\s+(?:factual\s+|sufficient\s+|such\s+)?(?:basis|information|evidence|data|"
+    rf"facts?)\b[^.!?\n]*\b{_SOURCE_WORD}\b"
+    rf"|\bno\s+{_SOURCE_WORD}\s+(?:mentions?|gives?|provides?|states?|names?|lists?|says?)\b"
+    rf"|\b(?:cannot|can\s*not|can't|could\s+not)\s+be\s+(?:determined|identified|answered|"
+    rf"established|judged)\b[^.!?\n]*\b{_SOURCE_WORD}\b",
+    re.IGNORECASE,
+)
+
+
+def _reasoning_only(text: str) -> bool:
+    """Nothing but markers and punctuation before the "Reasoning:" heading."""
+    if REASONING_HEADING not in text:
+        return False
+    direct = text.split(REASONING_HEADING, 1)[0]
+    return not _CITATION_GROUP.sub("", direct).strip(" \n\t.:*-")
+
+
+def _concludes_no_basis(reasoning: str) -> bool:
+    """The reasoning's last point says the documents give no basis for an answer."""
+    sentences = [
+        m.group(0).strip(" \t-*•") for m in _SENTENCE.finditer(reasoning) if m.group(0).strip()
+    ]
+    sentences = [s for s in sentences if _CITATION_GROUP.sub("", s).strip(" .")]
+    if not sentences:
+        return False
+    last = sentences[-1]
+    return bool(_NO_BASIS.search(last) or _GAP_SENTENCE.search(last)) and not _CONTRAST.search(last)
 
 
 def _only_says_not_stated(text: str) -> bool:

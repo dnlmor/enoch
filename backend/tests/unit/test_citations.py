@@ -371,3 +371,57 @@ def test_a_cited_sentence_saying_only_what_the_documents_lack_is_a_refusal():
 )
 def test_a_gap_next_to_a_real_fact_is_still_an_answer(raw):
     assert not validate_answer(raw, sources()).abstained
+
+
+# jd-10 (2026-12-21): the model refused inside a reasoning section, with no direct answer.
+JD10 = (
+    "Reasoning:\n"
+    "- The provided sources list individual swimmer results, medal counts by club, and "
+    "meet records [S1][S2][S3].\n"
+    "- No source mentions coaches, coaching staff, or any performance metrics attributed "
+    "to a coach.\n"
+    '- Therefore, there is no factual basis in the documents to determine who the "best '
+    'coach" was.'
+)
+
+
+def test_reasoning_only_that_concludes_no_basis_is_a_refusal():
+    result = validate_answer(JD10, sources())
+    assert result.abstained and result.reason == "model_abstained"
+    assert "no basis" in result.detail
+
+
+def test_a_reasoning_only_refusal_with_a_gap_sentence_last_is_a_refusal_too():
+    raw = (
+        "Reasoning:\n- The sources list the meet results [S1].\n"
+        "- The sources do not mention any coach."
+    )
+    assert validate_answer(raw, sources()).abstained
+
+
+def test_reasoning_only_that_builds_an_answer_is_kept_and_recorded():
+    # The edge case: no direct answer, but the reasoning answers from the passages.
+    raw = (
+        "Reasoning:\n- Ruiz won two events and Sato one [S1].\n"
+        "- So Ruiz won more events than anyone else [S1]."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and result.no_direct_answer
+
+
+def test_a_last_point_that_contrasts_is_not_a_refusal():
+    raw = (
+        "Reasoning:\n- Ruiz won two events [S1].\n"
+        "- No source mentions coaches, but the medal table ranks the clubs [S2]."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and result.no_direct_answer
+
+
+def test_an_answer_with_a_direct_part_is_unchanged():
+    raw = (
+        "Nobody can be named from these results [S1].\n\nReasoning:\n"
+        "- There is no factual basis in the documents to rank coaches [S1]."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and not result.no_direct_answer
