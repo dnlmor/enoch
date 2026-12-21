@@ -325,10 +325,13 @@ _NO_BASIS = re.compile(
 
 
 def _reasoning_only(text: str) -> bool:
-    """Nothing but markers and punctuation before the "Reasoning:" heading."""
+    """Nothing but markers, punctuation or Enoch's own refusal line before the
+    "Reasoning:" heading. ("I couldn't find this in the selected documents." followed by
+    reasoning that concludes there is no basis is a refusal twice over: jd-10, run
+    refusal-fix, 2026-12-21.)"""
     if REASONING_HEADING not in text:
         return False
-    direct = text.split(REASONING_HEADING, 1)[0]
+    direct = _INLINE_ABSTENTION.sub("", text.split(REASONING_HEADING, 1)[0])
     return not _CITATION_GROUP.sub("", direct).strip(" \n\t.:*-")
 
 

@@ -425,3 +425,19 @@ def test_an_answer_with_a_direct_part_is_unchanged():
     )
     result = validate_answer(raw, sources())
     assert not result.abstained and not result.no_direct_answer
+
+
+def test_the_refusal_line_before_a_no_basis_reasoning_is_a_refusal():
+    # jd-10 in run refusal-fix: the refusal line, then reasoning concluding no basis.
+    raw = "I couldn't find this in the selected documents.\n\n" + JD10
+    result = validate_answer(raw, sources())
+    assert result.abstained and result.reason == "model_abstained"
+
+
+def test_the_refusal_line_before_reasoning_that_answers_is_not_a_refusal():
+    raw = (
+        "I couldn't find this in the selected documents.\n\nReasoning:\n"
+        "- Ruiz won two events and Sato one [S1].\n- So Ruiz won the most events [S1]."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and result.no_direct_answer
