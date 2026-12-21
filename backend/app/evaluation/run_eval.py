@@ -154,6 +154,8 @@ class ItemResult:
     neighbours_added: int = 0
     context_recall: float | None = None
     no_direct_answer: bool = False  # nothing before "Reasoning:" (recorded, not withheld)
+    corrective: str | None = None  # a second search ran: after a "refusal" or "partial"
+    corrective_kept: bool = False  # its answer replaced the first
 
 
 def main() -> None:
@@ -301,6 +303,11 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--neighbour-passages", type=int, help="how many of the best passages get neighbours"
     )
+    parser.add_argument(
+        "--corrective",
+        choices=["on", "off"],
+        help="search and answer once more after a refusal or partial answer",
+    )
     return parser.parse_args()
 
 
@@ -346,6 +353,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["context_neighbours"] = args.neighbours
     if args.neighbour_passages:
         update["context_neighbour_passages"] = args.neighbour_passages
+    if args.corrective:
+        update["corrective_search"] = args.corrective == "on"
     return settings.model_copy(update=update) if update else settings
 
 
@@ -578,6 +587,8 @@ def _run_item(
     ]
     result.neighbours_added = len(chat.neighbour_chunk_ids)
     result.no_direct_answer = chat.no_direct_answer
+    result.corrective = chat.corrective
+    result.corrective_kept = chat.corrective_kept
     if strict:
         result.context_recall = evidence_recall(
             [
@@ -679,6 +690,8 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "claims_checked": sum(r.claims_checked for r in generated),
                 "low_support_claims": sum(len(r.low_support) for r in generated),
                 "neighbours_added": sum(r.neighbours_added for r in generated),
+                "corrective_runs": sum(1 for r in generated if r.corrective),
+                "corrective_kept": sum(1 for r in generated if r.corrective_kept),
             }
         )
         for key in (
@@ -780,6 +793,8 @@ COUNT_KEYS = [
     ("claims_checked", "Cited sentences checked by word overlap"),
     ("low_support_claims", "of which below the support threshold"),
     ("neighbours_added", "Neighbouring passages added (small-to-big)"),
+    ("corrective_runs", "Corrective searches run (after a refusal or partial answer)"),
+    ("corrective_kept", "of which the second answer was kept"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
@@ -823,6 +838,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             if cfg["retrieval"].get("neighbours")
             else ""
         )
+        + (" · corrective search on" if cfg["retrieval"].get("corrective") else "")
         + (f" ({cfg['retrieval']['rerank_candidates']} candidates)" if cfg.get("reranker") else "")
         + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),
@@ -881,6 +897,7 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         or r.truncated
         or r.low_support
         or r.no_direct_answer
+        or r.corrective
         or r.error
     ]
     if misses:
@@ -911,6 +928,9 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 problems.append(f"low support: {text[:80]!r}")
             if r.no_direct_answer:
                 problems.append("no direct answer before 'Reasoning:'")
+            if r.corrective:
+                kept = "kept" if r.corrective_kept else "not kept"
+                problems.append(f"corrective search after a {r.corrective} ({kept})")
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

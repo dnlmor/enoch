@@ -3263,6 +3263,177 @@
       "from_picture": true,
       "notes": "The logo is below the size threshold, so it is never described.",
       "status": "draft"
+    },
+    {
+      "id": "cs-01",
+      "question": "What are temporal profiles in the AI RMF, and when was AI RMF 1.0 released?",
+      "documents": [
+        "nist"
+      ],
+      "type": "multi_part",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            38
+          ]
+        },
+        {
+          "document": "nist",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "current state",
+          "target state"
+        ],
+        [
+          "January 2023"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): the release date is not in the first five passages (offline probe: rank 9 with the missing part added and 10 passages).",
+      "status": "draft"
+    },
+    {
+      "id": "cs-02",
+      "question": "How is answer relevance scored in Ragas, and which RAG frameworks does Ragas integrate with?",
+      "documents": [
+        "ragas"
+      ],
+      "type": "multi_part",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "ragas",
+          "pages": [
+            3
+          ]
+        },
+        {
+          "document": "ragas",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "cosine"
+        ],
+        [
+          "Langchain",
+          "llama-index",
+          "LlamaIndex"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): the scoring passage is not in the first five (probe: rank 4 on the second search).",
+      "status": "draft"
+    },
+    {
+      "id": "cs-03",
+      "question": "Which subcategory covers safely retiring AI systems, and which subcategory says executive leadership takes responsibility for AI risk decisions?",
+      "documents": [
+        "nist"
+      ],
+      "type": "multi_part",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            28
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "GOVERN 1.7",
+          "1.7"
+        ],
+        [
+          "GOVERN 2.3",
+          "2.3"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): the decommissioning subcategory is not in the first five (probe: rank 9 on the second search); 'retiring' vs the document's 'decommissioning'.",
+      "status": "draft"
+    },
+    {
+      "id": "cs-04",
+      "question": "Which subcategory covers safely retiring AI systems?",
+      "documents": [
+        "nist"
+      ],
+      "type": "lookup",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            28
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "GOVERN 1.7",
+          "1.7"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): not in the first five passages (probe: rank 8 with 10 passages): the refusal path.",
+      "status": "draft"
+    },
+    {
+      "id": "cs-05",
+      "question": "How is answer relevance scored in Ragas?",
+      "documents": [
+        "ragas"
+      ],
+      "type": "lookup",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "ragas",
+          "pages": [
+            3
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "cosine"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): not in the first five passages (probe: rank 6 with 10 passages): the refusal path.",
+      "status": "draft"
+    },
+    {
+      "id": "cs-06",
+      "question": "How does the framework say organisations should retire AI systems?",
+      "documents": [
+        "nist"
+      ],
+      "type": "lookup",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "nist",
+          "pages": [
+            28
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "decommissioning"
+        ]
+      ],
+      "notes": "Corrective search (M10 step 4): known limit: 'retire' never reaches the decommissioning passage, even with 10 passages; expected to be refused.",
+      "status": "draft"
     }
   ]
 }

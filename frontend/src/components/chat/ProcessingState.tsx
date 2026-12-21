@@ -8,6 +8,12 @@ const STEPS: { stage: ChatStage; label: string }[] = [
   { stage: 'validating', label: 'Checking citations' },
 ]
 
+// Shown only once a corrective search starts (after a refusal or a partial answer).
+const SEARCH_AGAIN_STEP: { stage: ChatStage; label: string } = {
+  stage: 'searching_again',
+  label: 'Searching again and rewriting the answer',
+}
+
 const GENERAL_STEP: { stage: ChatStage; label: string } = {
   stage: 'general_knowledge',
   label: 'Adding general knowledge',
@@ -23,7 +29,13 @@ export function ProcessingState({
   startedAt: number
   withGeneralKnowledge?: boolean
 }) {
-  const steps = withGeneralKnowledge ? [...STEPS, GENERAL_STEP] : STEPS
+  const [searchedAgain, setSearchedAgain] = useState(false)
+  if (stage === 'searching_again' && !searchedAgain) setSearchedAgain(true)
+  const steps = [
+    ...STEPS,
+    ...(searchedAgain ? [SEARCH_AGAIN_STEP] : []),
+    ...(withGeneralKnowledge ? [GENERAL_STEP] : []),
+  ]
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 500)

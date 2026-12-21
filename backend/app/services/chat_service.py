@@ -104,6 +104,12 @@ class ChatResult:
     neighbour_chunk_ids: frozenset[UUID] = frozenset()
     # The answer had nothing before "Reasoning:" (recorded; not withheld).
     no_direct_answer: bool = False
+    # Corrective search (step 4): why a second search ran ("refusal" or "partial"), what
+    # was searched for, and whether the second answer was kept (it is kept only when it
+    # answers more: a refusal became an answer, or a partial answer became complete).
+    corrective: str | None = None
+    corrective_query: str | None = None
+    corrective_kept: bool = False
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -126,6 +132,43 @@ def retrieval_plan(
     return mode, None, False
 
 
+def _corrective_search(first: ChatResult, kwargs: dict) -> ChatResult:
+    """One more search and answer after a refusal by the model (broader: more passages,
+    every selected document) or a partial answer (the "not covered" note added to the
+    query, and broader). The second answer replaces the first only if it answers more; a refusal
+    before generation (nothing relevant found) is not retried."""
+    if first.abstained and first.abstention_reason == "model_abstained":
+        trigger, extra = "refusal", {"broaden": True}
+        query = None
+    elif not first.abstained and first.partial and first.not_covered:
+        # The missing part added to the query, and more passages: in the offline probe
+        # (2026-12-21) either alone missed a case the two together found.
+        trigger, extra = "partial", {"search_extra": first.not_covered, "broaden": True}
+        query = first.not_covered
+    else:
+        return first
+    notify = kwargs.get("on_stage") or (lambda _stage: None)
+    notify("searching_again")
+    second = _grounded_answer(**{**kwargs, "on_stage": None, **extra})
+    better = (first.abstained and not second.abstained) or (
+        trigger == "partial" and not second.abstained and not second.partial
+    )
+    kept = second if better else first
+    logger.info("Corrective search after a %s: %s", trigger, "kept" if better else "not kept")
+    timings = {
+        **kept.timings_ms,
+        "corrective": second.timings_ms.get("total", 0.0),
+        "total": first.timings_ms.get("total", 0.0) + second.timings_ms.get("total", 0.0),
+    }
+    return replace(
+        kept,
+        corrective=trigger,
+        corrective_query=query,
+        corrective_kept=better,
+        timings_ms=timings,
+    )
+
+
 def context_budget(options: GenerationOptions, question_tokens: int) -> int:
     available = options.num_ctx - options.num_predict - PROMPT_OVERHEAD_TOKENS - question_tokens
     return max(0, int(available / TOKENIZER_SAFETY_FACTOR))
@@ -140,6 +183,8 @@ def answer_question(
     documents" section from one separate model call (Milestone 8d). The grounded answer
     is produced exactly as without it; the section never enters it or the history."""
     result = _grounded_answer(**kwargs)
+    if kwargs["retrieval_settings"].corrective:
+        result = _corrective_search(result, kwargs)
     if not general_knowledge:
         return result
     notify = kwargs.get("on_stage") or (lambda _stage: None)
@@ -193,8 +238,13 @@ def _grounded_answer(
     history: Sequence[Turn] = (),
     followup: FollowupMode = "rewrite",
     reranker: Reranker | None = None,
+    search_extra: str | None = None,
+    broaden: bool = False,
 ) -> ChatResult:
     """`on_stage` is called as each real stage begins (used for UI progress).
+
+    `search_extra` is added to the search query and `broaden` searches for more passages
+    across every selected document (both used only by corrective search).
 
     `history` holds earlier turns of the conversation (oldest first). In "rewrite"
     mode a follow-up is first rewritten as a standalone question; in "context" mode
@@ -218,6 +268,11 @@ def _grounded_answer(
     # lookups get none) and, for questions about several documents or every item, more
     # passages.
     mode, top_k, cover = retrieval_plan(prompt_question, len(set(document_ids)), retrieval_settings)
+    if search_extra:
+        search_query = f"{search_query} {search_extra}"
+    if broaden:
+        top_k = max(top_k or retrieval_settings.top_k, BROAD_TOP_K)
+        cover = cover or len(set(document_ids)) > 1
     if mode in LONG_ANSWER_MODES:
         # Document-by-document, every-item, idea and verdict answers are longer: at 512
         # tokens they stopped mid-sentence (8c md-03/md-04; final M8 run rs-07, jd-01).

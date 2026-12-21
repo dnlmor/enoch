@@ -81,6 +81,10 @@ export interface AnswerTrace {
   rerank_ms?: number | null
   /** Chunks next to the best passages, added for context (small-to-big). */
   neighbours_added?: number
+  /** A second search ran after a refusal or a partial answer; its answer kept or not. */
+  corrective?: 'refusal' | 'partial' | null
+  corrective_query?: string | null
+  corrective_kept?: boolean
   passages: TracePassage[]
   checks: {
     outcome: 'answered' | 'partial' | 'withheld' | 'refused' | 'no_sources'
@@ -168,7 +172,8 @@ export interface DocumentSummary {
   passages_total: number
 }
 
-export type ChatStage = 'retrieving' | 'generating' | 'validating' | 'general_knowledge'
+export type ChatStage =
+  'retrieving' | 'generating' | 'validating' | 'searching_again' | 'general_knowledge'
 
 export interface ApiErrorBody {
   code: string

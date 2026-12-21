@@ -137,6 +137,16 @@ export function AnswerTrace({
                 ` ${checks.sentences_removed} sentence${checks.sentences_removed === 1 ? ' was' : 's were'} removed for unsupported numbers or wrong arithmetic.`}
               {checks.truncated && ' The answer reached the length limit and may be cut off.'}
             </Step>
+            {trace.corrective && (
+              <Step title="Searched again" time={seconds(timings?.corrective)}>
+                {trace.corrective === 'refusal'
+                  ? 'The first answer found no support, so Enoch searched more widely (more passages, every selected document) and answered once more.'
+                  : `The first answer was partial, so Enoch searched again for the missing part (“${trace.corrective_query ?? ''}”) and answered once more.`}{' '}
+                {trace.corrective_kept
+                  ? 'The second answer covers more, so it is the one shown.'
+                  : 'The second answer covered no more, so the first is shown.'}
+              </Step>
+            )}
             {claims.length > 0 && (
               <Step title="Compared sentences">
                 {compared.length === 0 ? (

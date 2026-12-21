@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     # CONTEXT_NEIGHBOUR_PASSAGES passages, within the context budget. 0 = off.
     context_neighbours: int = Field(default=0, ge=0, le=2)
     context_neighbour_passages: int = Field(default=2, ge=1, le=10)
+    # Corrective search (Milestone 10): one more search and answer after a refusal or a
+    # partial answer. Off until measured.
+    corrective_search: bool = False
     # Put the question before the sources as well as after them in the prompt.
     prompt_question_first: bool = True
     # Follow-up questions: "context" (previous question helps the search, last turns in
@@ -172,6 +175,7 @@ class Settings(BaseSettings):
             rerank_candidates=self.retrieval_rerank_candidates,
             neighbours=self.context_neighbours,
             neighbour_passages=self.context_neighbour_passages,
+            corrective=self.corrective_search,
         )
 
     @property

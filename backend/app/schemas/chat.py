@@ -91,6 +91,11 @@ class Trace(BaseModel):
     rerank_truncated: int = 0  # of those, cut at the model's length limit
     rerank_ms: float | None = None
     neighbours_added: int = 0  # chunks next to the best passages, added for context
+    # Corrective search: "refusal" or "partial" when a second search ran, what it looked
+    # for (the missing part; None for a broader search), and whether its answer was kept.
+    corrective: str | None = None
+    corrective_query: str | None = None
+    corrective_kept: bool = False
     passages: list[TracePassage]
     checks: TraceChecks
     claims: list[TraceClaim] = []
@@ -201,6 +206,9 @@ def build_trace(r: ChatResult) -> Trace | None:
         rerank_truncated=t.rerank_truncated,
         rerank_ms=None if t.rerank_ms is None else round(t.rerank_ms, 1),
         neighbours_added=len(r.neighbour_chunk_ids),
+        corrective=r.corrective,
+        corrective_query=r.corrective_query,
+        corrective_kept=r.corrective_kept,
         passages=[
             TracePassage(
                 chunk_id=c.hit.chunk_id,

@@ -21,3 +21,6 @@ class RetrievalSettings:
     # reading order) while the context budget allows. 0 = off.
     neighbours: int = 0
     neighbour_passages: int = 2
+    # Corrective search (Milestone 10, step 4): after a refusal or a partial answer,
+    # search once more (broader, or for the missing part) and answer once more.
+    corrective: bool = False

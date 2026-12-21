@@ -289,6 +289,35 @@ describe('ChatMessage', () => {
     expect(within(rows[2]).getAllByRole('cell')[2]).toHaveTextContent('–')
   })
 
+  it('explains a corrective search in the trace', () => {
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 1,
+      hybrid: false,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 4,
+      keyword_candidates: 0,
+      removed_as_redundant: 0,
+      corrective: 'partial',
+      corrective_query: 'opening hours',
+      corrective_kept: true,
+      passages: [],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: null,
+        sentences_removed: 0,
+        truncated: false,
+      },
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('searched again for the missing part (“opening hours”)')
+    expect(panel).toHaveTextContent('The second answer covers more, so it is the one shown.')
+  })
+
   it('shows no trace button for saved answers without a trace', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()
