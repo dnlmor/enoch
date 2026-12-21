@@ -286,3 +286,24 @@ def test_keyword_search_weights_rare_terms_and_respects_scope(repo):
     assert repo.keyword_search_chunks(owner, [doc.id], "the of and", query, 3) == []
     assert repo.keyword_search_chunks(owner, [], "risk", query, 3) == []
     assert repo.keyword_search_chunks(other, [doc.id], "risk", query, 3) == []
+
+
+def test_chunks_at_returns_owned_ready_chunks_at_the_given_positions(repo):
+    # Small-to-big (Milestone 10, step 3): neighbours are fetched by position.
+    owner, other = uuid4(), uuid4()
+    doc = new_doc(repo, owner, sha="3" * 64)
+    foreign = new_doc(repo, other, sha="2" * 64)
+    pending = new_doc(repo, owner, sha="1" * 64)
+    pages = [PageText(1, "one"), PageText(2, "two"), PageText(3, "three")]
+    chunks = [Chunk(i, p.text, [i + 1], 1) for i, p in enumerate(pages)]
+    ready(repo, owner, doc.id, pages, chunks)
+    ready(repo, other, foreign.id, pages, chunks)
+
+    found = repo.chunks_at(owner, [(doc.id, 0), (doc.id, 2), (doc.id, 9)])
+    assert sorted((h.chunk_index, h.text, h.page_numbers) for h in found) == [
+        (0, "one", [1]),
+        (2, "three", [3]),
+    ]
+    assert repo.chunks_at(owner, [(foreign.id, 0)]) == []  # another owner's document
+    assert repo.chunks_at(owner, [(pending.id, 0)]) == []  # not ready
+    assert repo.chunks_at(owner, []) == []

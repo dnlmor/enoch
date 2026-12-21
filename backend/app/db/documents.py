@@ -124,6 +124,11 @@ class DocumentRepository(Protocol):
         """All chunks of one owned document, in reading order (distance is 0)."""
         ...
 
+    def chunks_at(self, owner_id: UUID, positions: list[tuple[UUID, int]]) -> list[ChunkHit]:
+        """The owner's chunks at (document id, chunk index), for ready documents; missing
+        positions are skipped (distance is 0). Used to add neighbouring passages."""
+        ...
+
     def search_chunks(
         self,
         owner_id: UUID,
@@ -321,6 +326,36 @@ class PostgresDocumentRepository:
                 (owner_id, document_ids),
             ).fetchall()
         return {r["id"]: r["status"] for r in rows}
+
+    def chunks_at(self, owner_id: UUID, positions: list[tuple[UUID, int]]) -> list[ChunkHit]:
+        if not positions:
+            return []
+        with connection(self._pool) as conn:
+            rows = conn.execute(
+                """select c.id, c.document_id, d.filename, c.chunk_index, c.page_numbers, c.text
+                   from chunks c
+                   join documents d on d.id = c.document_id and d.owner_id = c.owner_id
+                   join unnest(%(docs)s::uuid[], %(idx)s::int[]) as p(document_id, chunk_index)
+                     on p.document_id = c.document_id and p.chunk_index = c.chunk_index
+                   where c.owner_id = %(owner)s and d.status = 'ready'""",
+                {
+                    "owner": owner_id,
+                    "docs": [d for d, _ in positions],
+                    "idx": [i for _, i in positions],
+                },
+            ).fetchall()
+        return [
+            ChunkHit(
+                chunk_id=r["id"],
+                document_id=r["document_id"],
+                filename=r["filename"],
+                chunk_index=r["chunk_index"],
+                page_numbers=list(r["page_numbers"]),
+                text=r["text"],
+                distance=0.0,
+            )
+            for r in rows
+        ]
 
     def document_chunks(self, owner_id: UUID, document_id: UUID) -> list[ChunkHit]:
         with connection(self._pool) as conn:

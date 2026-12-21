@@ -37,8 +37,8 @@ export interface TracePassage {
   chunk_id: string
   filename: string
   page_numbers: number[]
-  /** 1 − cosine distance to the question (meaning search). */
-  similarity: number
+  /** 1 − cosine distance to the question (meaning search); null for a neighbour. */
+  similarity: number | null
   vector_rank: number | null
   keyword_rank: number | null
   fused_score: number | null
@@ -47,7 +47,7 @@ export interface TracePassage {
   /** The reranker's raw score (higher = more relevant). */
   rerank_score?: number | null
   selected: boolean
-  reason: 'ranked' | 'fair_share' | 'named_document' | 'every_document' | null
+  reason: 'ranked' | 'fair_share' | 'named_document' | 'every_document' | 'neighbour' | null
   in_prompt: boolean
   cited: boolean
   from_picture?: boolean
@@ -79,6 +79,8 @@ export interface AnswerTrace {
   reranked?: number
   rerank_truncated?: number
   rerank_ms?: number | null
+  /** Chunks next to the best passages, added for context (small-to-big). */
+  neighbours_added?: number
   passages: TracePassage[]
   checks: {
     outcome: 'answered' | 'partial' | 'withheld' | 'refused' | 'no_sources'

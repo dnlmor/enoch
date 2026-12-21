@@ -144,6 +144,19 @@ class InMemoryDocumentRepository:
     def statuses(self, owner_id, document_ids):
         return {d: self.docs[d].status for d in document_ids if self._owned(owner_id, d)}
 
+    def chunks_at(self, owner_id, positions):
+        wanted = set(positions)
+        found = []
+        for doc_id in {d for d, _ in positions}:
+            doc = self._owned(owner_id, doc_id)
+            if doc and doc.status == "ready":
+                found += [
+                    h
+                    for h in self.document_chunks(owner_id, doc_id)
+                    if (doc_id, h.chunk_index) in wanted
+                ]
+        return found
+
     def document_chunks(self, owner_id, document_id):
         doc = self._owned(owner_id, document_id)
         if doc is None:

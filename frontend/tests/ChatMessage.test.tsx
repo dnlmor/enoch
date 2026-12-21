@@ -195,6 +195,100 @@ describe('ChatMessage', () => {
     expect(panel).toHaveTextContent('“Margins doubled.” S2 · 25% of its words')
   })
 
+  it('says plainly when no sentence could be compared', () => {
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 1,
+      hybrid: false,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 4,
+      keyword_candidates: 0,
+      removed_as_redundant: 0,
+      passages: [],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: null,
+        sentences_removed: 0,
+        truncated: false,
+      },
+      claims: [
+        {
+          text: '12.7 + 9.8 = 22.5.',
+          sources: ['S1'],
+          score: null,
+          low: false,
+          skipped: 'calculation',
+        },
+      ],
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent(
+      'No cited sentence was compared word by word: it is a calculation',
+    )
+    expect(panel).not.toHaveTextContent('0 cited sentences')
+  })
+
+  it('shows neighbouring passages added for context', () => {
+    const base_passage = {
+      filename: 'results.pdf',
+      vector_rank: null,
+      keyword_rank: null,
+      fused_score: null,
+      in_prompt: true,
+      cited: false,
+    }
+    const trace: AnswerTrace = {
+      mode: 'lookup',
+      documents_searched: 1,
+      hybrid: false,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 4,
+      keyword_candidates: 0,
+      removed_as_redundant: 0,
+      neighbours_added: 1,
+      passages: [
+        {
+          ...base_passage,
+          chunk_id: 'c1',
+          page_numbers: [2],
+          similarity: 0.7,
+          vector_rank: 1,
+          selected: true,
+          reason: 'ranked',
+          cited: true,
+        },
+        {
+          ...base_passage,
+          chunk_id: 'c2',
+          page_numbers: [3],
+          similarity: null,
+          selected: true,
+          reason: 'neighbour',
+        },
+      ],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: null,
+        sentences_removed: 0,
+        truncated: false,
+      },
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('2 passages given to the model (1 of them next to a selected')
+    const rows = within(panel).getAllByRole('row')
+    expect(rows[2]).toHaveTextContent('Next to a selected passage, given to the model')
+    expect(within(rows[2]).getAllByRole('cell')[2]).toHaveTextContent('–')
+  })
+
   it('shows no trace button for saved answers without a trace', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()

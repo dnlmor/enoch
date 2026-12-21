@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
-from app.db.documents import DocumentRepository
+from app.db.documents import ChunkHit, DocumentRepository
 from app.generation.citations import validate_answer
 from app.generation.followup import (
     Turn,
@@ -35,6 +35,7 @@ from app.generation.prompts import (
     build_messages,
     contradicts_itself,
     mode_hint,
+    render_source,
     repair_request,
     route_question,
     select_sources,
@@ -42,6 +43,7 @@ from app.generation.prompts import (
 )
 from app.generation.support import ClaimSupport, check_claims
 from app.ingestion.embedder import Embedder
+from app.retrieval.neighbours import add_neighbours
 from app.retrieval.reranker import Reranker
 from app.retrieval.retriever import RetrievalResult, RetrievalSettings, retrieve
 
@@ -96,6 +98,10 @@ class ChatResult:
     prompt_chunk_ids: tuple[UUID, ...] = ()
     # Word-overlap support of each cited sentence (step 2, shown in the trace only).
     claim_support: tuple[ClaimSupport, ...] = ()
+    # Every passage in the prompt, in order (S1, S2, ...), neighbours included, and the
+    # chunk ids that were added as neighbours of a retrieved passage (step 3).
+    prompt_passages: tuple[ChunkHit, ...] = ()
+    neighbour_chunk_ids: frozenset[UUID] = frozenset()
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -238,6 +244,21 @@ def _grounded_answer(
         extra += embedder.count_tokens(hint)
     budget = context_budget(options, extra)
     sources = select_sources(hits, embedder.count_tokens, budget)
+    neighbour_ids: frozenset[UUID] = frozenset()
+    if retrieval_settings.neighbours and sources:
+        # Small-to-big: the chunks next to the best passages, with the budget left over.
+        expanded = add_neighbours(
+            [s.hit for s in sources],
+            lambda positions: repository.chunks_at(owner_id, positions),
+            lambda hit: embedder.count_tokens(render_source(Source("S99", hit))),
+            budget,
+            width=retrieval_settings.neighbours,
+            passages=retrieval_settings.neighbour_passages,
+        )
+        sources = [Source(f"S{n}", hit) for n, hit in enumerate(expanded.hits, start=1)]
+        neighbour_ids = expanded.neighbours
+        if neighbour_ids:
+            logger.info("Added %d neighbouring passage(s) for context", len(neighbour_ids))
 
     judgement_facts: int | None = None
     judgement_dropped = 0
@@ -267,6 +288,8 @@ def _grounded_answer(
         )
         done = time.perf_counter()
         return ChatResult(
+            prompt_passages=tuple(s.hit for s in sources),
+            neighbour_chunk_ids=neighbour_ids,
             claim_support=support,
             truncated=truncated,
             mode=mode,

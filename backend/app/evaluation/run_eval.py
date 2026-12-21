@@ -149,6 +149,10 @@ class ItemResult:
     # Cited sentences checked by word overlap, and those below the threshold (step 2).
     claims_checked: int = 0
     low_support: list[str] = field(default_factory=list)
+    # Small-to-big (step 3): neighbouring passages added, and strict recall of everything
+    # in the prompt (retrieved passages and their neighbours).
+    neighbours_added: int = 0
+    context_recall: float | None = None
 
 
 def main() -> None:
@@ -288,6 +292,14 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--rerank-candidates", type=int, help="how many merged candidates to re-score"
     )
+    parser.add_argument(
+        "--neighbours",
+        type=int,
+        help="small-to-big: chunks added on each side of the best passages (0 = off)",
+    )
+    parser.add_argument(
+        "--neighbour-passages", type=int, help="how many of the best passages get neighbours"
+    )
     return parser.parse_args()
 
 
@@ -329,6 +341,10 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["reranker_model"] = args.reranker
     if args.rerank_candidates:
         update["retrieval_rerank_candidates"] = args.rerank_candidates
+    if args.neighbours is not None:
+        update["context_neighbours"] = args.neighbours
+    if args.neighbour_passages:
+        update["context_neighbour_passages"] = args.neighbour_passages
     return settings.model_copy(update=update) if update else settings
 
 
@@ -549,17 +565,25 @@ def _run_item(
     result.cited = [{"document": c.document, "pages": list(c.pages)} for c in cited]
     result.claims_checked = sum(1 for c in chat.claim_support if c.score is not None)
     result.low_support = [c.text for c in chat.claim_support if c.low]
-    hits = {r.hit.chunk_id: r.hit for r in chat.retrieval.results}
     result.sources = [
         {
             "id": f"S{n}",
-            "document": key_of[hits[cid].document_id],
-            "pages": list(hits[cid].page_numbers),
-            "text": hits[cid].text,
+            "document": key_of[h.document_id],
+            "pages": list(h.page_numbers),
+            "text": h.text,
+            "neighbour": h.chunk_id in chat.neighbour_chunk_ids,
         }
-        for n, cid in enumerate(chat.prompt_chunk_ids, start=1)
-        if cid in hits
+        for n, h in enumerate(chat.prompt_passages, start=1)
     ]
+    result.neighbours_added = len(chat.neighbour_chunk_ids)
+    if strict:
+        result.context_recall = evidence_recall(
+            [
+                Passage(key_of[h.document_id], tuple(h.page_numbers), h.text)
+                for h in chat.prompt_passages
+            ],
+            strict,
+        )
     result.from_picture = any(PICTURE_LABEL in s.hit.text for s in chat.citations)
     result.timings_ms = {k: round(v, 1) for k, v in chat.timings_ms.items()}
     result.prompt_tokens = chat.prompt_tokens
@@ -598,6 +622,7 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
         "strict_recall_at_10": mean(r.strict_recall_at_10 for r in answerable),
         "strict_mrr": mean(r.strict_mrr for r in answerable),
         "prompt_recall": mean(r.prompt_recall for r in answerable),
+        "context_recall": mean(r.context_recall for r in answerable),
         "strict_recall_curve": [
             mean(r.strict_recall_curve[k] for r in answerable if r.strict_recall_curve)
             for k in range(RETRIEVAL_DEPTH)
@@ -651,6 +676,7 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "errors": sum(1 for r in results if r.error),
                 "claims_checked": sum(r.claims_checked for r in generated),
                 "low_support_claims": sum(len(r.low_support) for r in generated),
+                "neighbours_added": sum(r.neighbours_added for r in generated),
             }
         )
         for key in (
@@ -733,6 +759,7 @@ PCT_KEYS = [
     ("strict_recall_at_10", "Strict recall@10"),
     ("strict_mrr", "Strict MRR"),
     ("prompt_recall", "Strict recall of the passages given to the model"),
+    ("context_recall", "Strict recall of everything in the prompt (neighbours included)"),
     ("fact_recall", "Fact recall"),
     ("citation_precision", "Citation precision"),
     ("citation_evidence_recall", "Citation evidence recall"),
@@ -750,6 +777,7 @@ PCT_KEYS = [
 COUNT_KEYS = [
     ("claims_checked", "Cited sentences checked by word overlap"),
     ("low_support_claims", "of which below the support threshold"),
+    ("neighbours_added", "Neighbouring passages added (small-to-big)"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
@@ -787,6 +815,12 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
         f"Chunking {cfg['chunking']} · retrieval top_k={cfg['retrieval']['top_k']}"
         + f" · hybrid={'on' if cfg['retrieval']['hybrid'] else 'off'}"
         + f" · reranker={cfg.get('reranker') or 'off'}"
+        + (
+            f" · neighbours={cfg['retrieval']['neighbours']} for the best "
+            f"{cfg['retrieval']['neighbour_passages']}"
+            if cfg["retrieval"].get("neighbours")
+            else ""
+        )
         + (f" ({cfg['retrieval']['rerank_candidates']} candidates)" if cfg.get("reranker") else "")
         + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),

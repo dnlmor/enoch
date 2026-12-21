@@ -16,3 +16,8 @@ class RetrievalSettings:
     # Cross-encoder reranking (on when a reranker is passed to retrieve()): how many of
     # the merged candidates to re-score; never fewer than top_k.
     rerank_candidates: int = 20
+    # Small-to-big context (Milestone 10, step 3): after the passages are chosen, the
+    # chunks just before and after the best `neighbour_passages` of them are added (in
+    # reading order) while the context budget allows. 0 = off.
+    neighbours: int = 0
+    neighbour_passages: int = 2

@@ -42,14 +42,16 @@ class TracePassage(BaseModel):
     chunk_id: UUID
     filename: str
     page_numbers: list[int]
-    similarity: float  # 1 - cosine distance to the question (vector search)
+    # 1 - cosine distance to the question (vector search); None for a neighbour.
+    similarity: float | None
     vector_rank: int | None
     keyword_rank: int | None  # None: the keyword search did not find it
     fused_score: float | None  # reciprocal rank fusion score, hybrid search only
     rerank_rank: int | None = None  # position after the reranker; None if not re-scored
     rerank_score: float | None = None  # the reranker's raw score (higher = more relevant)
     selected: bool  # returned by retrieval
-    reason: str | None  # ranked, fair_share, named_document, every_document
+    # ranked, fair_share, named_document, every_document, neighbour (small-to-big)
+    reason: str | None
     in_prompt: bool  # given to the model (it fit the context budget)
     cited: bool  # cited by the verified answer
     from_picture: bool = False
@@ -88,6 +90,7 @@ class Trace(BaseModel):
     reranked: int = 0  # candidates the reranker scored
     rerank_truncated: int = 0  # of those, cut at the model's length limit
     rerank_ms: float | None = None
+    neighbours_added: int = 0  # chunks next to the best passages, added for context
     passages: list[TracePassage]
     checks: TraceChecks
     claims: list[TraceClaim] = []
@@ -197,6 +200,7 @@ def build_trace(r: ChatResult) -> Trace | None:
         reranked=t.reranked,
         rerank_truncated=t.rerank_truncated,
         rerank_ms=None if t.rerank_ms is None else round(t.rerank_ms, 1),
+        neighbours_added=len(r.neighbour_chunk_ids),
         passages=[
             TracePassage(
                 chunk_id=c.hit.chunk_id,
@@ -215,6 +219,24 @@ def build_trace(r: ChatResult) -> Trace | None:
                 from_picture=PICTURE_LABEL in c.hit.text,
             )
             for c in t.candidates
+        ]
+        + [
+            TracePassage(
+                chunk_id=h.chunk_id,
+                filename=h.filename,
+                page_numbers=h.page_numbers,
+                similarity=None,
+                vector_rank=None,
+                keyword_rank=None,
+                fused_score=None,
+                selected=True,
+                reason="neighbour",
+                in_prompt=True,
+                cited=h.chunk_id in cited,
+                from_picture=PICTURE_LABEL in h.text,
+            )
+            for h in r.prompt_passages
+            if h.chunk_id in r.neighbour_chunk_ids
         ],
         claims=[
             TraceClaim(

@@ -16,6 +16,7 @@ const REASONS: Record<NonNullable<TracePassage['reason']>, string> = {
   fair_share: 'Fair share per document',
   named_document: 'Named in your question',
   every_document: 'Every document heard',
+  neighbour: 'Next to a selected passage',
 }
 
 const OUTCOMES: Record<Trace['checks']['outcome'], string> = {
@@ -117,8 +118,10 @@ export function AnswerTrace({
               {trace.every_document && ', with a passage from each selected document'}.
             </Step>
             <Step title="Wrote the answer" time={model}>
-              {inPrompt} passage{inPrompt === 1 ? '' : 's'} given to the model; {cited} cited in the
-              answer.
+              {inPrompt} passage{inPrompt === 1 ? '' : 's'} given to the model
+              {(trace.neighbours_added ?? 0) > 0 &&
+                ` (${trace.neighbours_added} of them next to a selected passage, for context)`}
+              ; {cited} cited in the answer.
             </Step>
             <Step title="Checked it">
               {OUTCOMES[checks.outcome]}
@@ -136,31 +139,42 @@ export function AnswerTrace({
             </Step>
             {claims.length > 0 && (
               <Step title="Compared sentences">
-                {compared.length} cited sentence{compared.length === 1 ? '' : 's'} compared word by
-                word with {compared.length === 1 ? 'its' : 'their'} passages
-                {notCompared > 0 &&
-                  ` (${notCompared} not compared: calculations, ideas or notes on what is missing)`}
-                .{' '}
-                {low.length === 0 ? (
-                  'Each shares most of its words with what it cites.'
+                {compared.length === 0 ? (
+                  `No cited sentence was compared word by word: ${
+                    notCompared === 1
+                      ? 'it is a calculation, an idea or a note'
+                      : `all ${notCompared} are calculations, ideas or notes`
+                  } on what is missing, which word overlap cannot judge.`
                 ) : (
                   <>
-                    {low.length === 1
-                      ? '1 shares few words with what it cites; check it against the passage:'
-                      : `${low.length} share few words with what they cite; check them against the passages:`}
-                    <ul className="mt-1 space-y-1">
-                      {low.map((c) => (
-                        <li key={c.text} className="text-zinc-900">
-                          “{c.text}”{' '}
-                          <span className="text-zinc-500 tabular-nums">
-                            {c.sources.join(', ')} · {Math.round((c.score ?? 0) * 100)}% of its
-                            words
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    {compared.length} cited sentence{compared.length === 1 ? '' : 's'} compared word
+                    by word with {compared.length === 1 ? 'its' : 'their'} passages
+                    {notCompared > 0 &&
+                      ` (${notCompared} not compared: calculations, ideas or notes on what is missing)`}
+                    .{' '}
                   </>
                 )}
+                {compared.length > 0 &&
+                  (low.length === 0 ? (
+                    'Each shares most of its words with what it cites.'
+                  ) : (
+                    <>
+                      {low.length === 1
+                        ? '1 shares few words with what it cites; check it against the passage:'
+                        : `${low.length} share few words with what they cite; check them against the passages:`}
+                      <ul className="mt-1 space-y-1">
+                        {low.map((c) => (
+                          <li key={c.text} className="text-zinc-900">
+                            “{c.text}”{' '}
+                            <span className="text-zinc-500 tabular-nums">
+                              {c.sources.join(', ')} · {Math.round((c.score ?? 0) * 100)}% of its
+                              words
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ))}
               </Step>
             )}
           </ol>
@@ -216,7 +230,9 @@ export function AnswerTrace({
                     {trace.reranker && (
                       <td className="py-1.5 pr-3 tabular-nums">{rank(p.rerank_rank)}</td>
                     )}
-                    <td className="py-1.5 pr-3 tabular-nums">{p.similarity.toFixed(2)}</td>
+                    <td className="py-1.5 pr-3 tabular-nums">
+                      {p.similarity === null ? '–' : p.similarity.toFixed(2)}
+                    </td>
                     <td className="py-1.5">{status(p)}</td>
                   </tr>
                 ))}

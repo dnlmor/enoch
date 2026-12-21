@@ -96,6 +96,10 @@ class Settings(BaseSettings):
     # model id. Re-scores the best RETRIEVAL_RERANK_CANDIDATES merged candidates.
     reranker_model: str = ""
     retrieval_rerank_candidates: int = Field(default=20, ge=1, le=100)
+    # Small-to-big context (Milestone 10): add this many chunks on each side of the best
+    # CONTEXT_NEIGHBOUR_PASSAGES passages, within the context budget. 0 = off.
+    context_neighbours: int = Field(default=0, ge=0, le=2)
+    context_neighbour_passages: int = Field(default=2, ge=1, le=10)
     # Put the question before the sources as well as after them in the prompt.
     prompt_question_first: bool = True
     # Follow-up questions: "context" (previous question helps the search, last turns in
@@ -166,6 +170,8 @@ class Settings(BaseSettings):
             max_documents=self.max_documents_per_query,
             hybrid=self.retrieval_hybrid,
             rerank_candidates=self.retrieval_rerank_candidates,
+            neighbours=self.context_neighbours,
+            neighbour_passages=self.context_neighbour_passages,
         )
 
     @property
