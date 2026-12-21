@@ -919,3 +919,39 @@ scored without its lead-in. On the 197 real claims: 149 compared, 1 false flag
 citations flagged; other-item and altered claims with numbers are skipped as
 calculations, which the number check removes in real answers. Eval runs now report cited
 sentences checked and those below the threshold.
+
+## Milestone 10, step 3: small-to-big context (2026-12-21)
+
+After the passages are chosen and fitted into the prompt, the chunks just before and
+after the best two are added in reading order, using only the budget left over (a
+retrieved passage is never pushed out); the ~60 tokens consecutive chunks share are cut
+(`app/retrieval/neighbours.py`, `CONTEXT_NEIGHBOURS`, `CONTEXT_NEIGHBOUR_PASSAGES`).
+New eval metric: strict recall of everything in the prompt (neighbours included).
+
+| Run | Items | Neighbours added | Outcomes | Facts | Prompt reading mean / p90 | Total mean / p90 |
+|---|---|---|---|---|---|---|
+| `support-b` (off) → `s2b-targeted` (on) | 30 (`br- md- jd- ob-`) | 16, in 10 items | 30 → 29 | 86% → 92% | 9.8 → 10.2 s / 12.7 → 15.4 s | 18.2 → 20.1 s / 32.5 → 34.7 s |
+| `support-a` (off) → `s2b-a` (on) | 67 (`ni- rg- x- nw- lec- fu-`) | 72, in 31 items | 67 → 67 | 100% → 100% | 11.4 → 13.4 s / 14.6 → 19.9 s | 14.5 → 16.4 s / 19.6 → 24.0 s |
+
+- Everything-in-the-prompt recall equalled passages-given recall in both runs (94%, 100%):
+  the neighbours brought in no answer text the retrieved passages lacked.
+- The only gain on an item that got neighbours: `md-03` facts 50% → 100% (known to vary).
+  The other differences in the targeted run were on items with no neighbours and identical
+  prompts (`jd-02` facts 0% → 100%, `jd-10` refusal not recognised): model variation.
+- Neighbours added a median of 703 prompt tokens (up to 1,370) where used.
+
+**Decision (Daniel, 2026-12-21): off by default.** No measurable gain on 97 items, about
++2 s mean and +4 s at p90. Kept as a setting (`CONTEXT_NEIGHBOURS=1`).
+
+### Refusal check: reasoning-only refusals (2026-12-21)
+
+`jd-10` ("Who is the best coach?") exposed a gap: the model refused inside a Reasoning
+section with no direct answer ("No source mentions coaches … no factual basis in the
+documents"), once on its own and once after Enoch's refusal line, which the partial step
+removes (and judgement answers are not marked partial). Both passed as answers. Now
+(`app/generation/citations.py`): nothing before "Reasoning:" (or only Enoch's refusal
+line) and a last reasoning point saying the documents give no basis → refusal
+(`model_abstained`). Reasoning-only answers that build an answer are kept and recorded as
+"no direct answer" (eval: Items to look at). Replay on 213 recorded answers (five runs):
+only `jd-10` changes, to a refusal. Run `refusal-fix` (`rs- jd-`, first version of the
+fix): reasoning 15/15, no new refusals; `jd-02` and `jd-08` verdicts still wrong (known).
