@@ -100,9 +100,20 @@ class Settings(BaseSettings):
     # CONTEXT_NEIGHBOUR_PASSAGES passages, within the context budget. 0 = off.
     context_neighbours: int = Field(default=0, ge=0, le=2)
     context_neighbour_passages: int = Field(default=2, ge=1, le=10)
-    # Corrective search (Milestone 10): one more search and answer after a refusal or a
-    # partial answer. Off until measured.
-    corrective_search: bool = False
+    # Corrective search (Milestone 10): one more search and answer after a partial answer
+    # ("partial", the default since the 2026-12-21 runs), also after a refusal ("all"),
+    # or never ("off"). true/false are read as all/off.
+    corrective_search: Literal["off", "partial", "all"] = "partial"
+
+    @field_validator("corrective_search", mode="before")
+    @classmethod
+    def _corrective_from_bool(cls, value):
+        if isinstance(value, bool):
+            return "all" if value else "off"
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return "all" if value.strip().lower() == "true" else "off"
+        return value
+
     # Put the question before the sources as well as after them in the prompt.
     prompt_question_first: bool = True
     # Follow-up questions: "context" (previous question helps the search, last turns in

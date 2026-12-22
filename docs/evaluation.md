@@ -955,3 +955,36 @@ line) and a last reasoning point saying the documents give no basis → refusal
 "no direct answer" (eval: Items to look at). Replay on 213 recorded answers (five runs):
 only `jd-10` changes, to a refusal. Run `refusal-fix` (`rs- jd-`, first version of the
 fix): reasoning 15/15, no new refusals; `jd-02` and `jd-08` verdicts still wrong (known).
+
+## Milestone 10, step 4: corrective search (2026-12-21/22)
+
+After a partial answer, Enoch searches once more with the model's "not covered" note
+added to the query and 10 passages across every selected document, and answers once
+more; the second answer replaces the first only if it answers more (a partial answer
+became complete, or a refusal became an answer). Refusals before generation are never
+retried. `CORRECTIVE_SEARCH=off|partial|all` ("all" also retries refusals by the model
+with 10 passages). No extra model call to rewrite the question (rewriting was rejected in
+7d). Trace step "Searched again"; progress step "Searching again and rewriting the answer".
+
+**New items `cs-01`…`cs-06`** (126 items), each checked offline with the real PDFs,
+chunking and embedding model so that the first search misses part of the answer: three
+two-part questions (one part's passage outside the first five), two single questions
+(answer passage at rank 6–8), one vocabulary limit (`cs-06`: "retire" vs "decommissioning",
+never reached by search). The offline probe showed that the note alone or 10 passages
+alone each missed a case the two together found.
+
+| | Without (`cs-off`) | With, all (`cs-on`) |
+|---|---|---|
+| `cs-` correct outcomes | 3/6 | 4/6 |
+| `cs-` gains | – | `cs-06` partial → answer (facts 0% → 100%); `cs-01` partial → answer (the first answer was partial in this run) |
+| `cs-` unchanged | – | `cs-02` (full answer, thin second half: never triggered), `cs-03` (still partial), `cs-04` (withheld by the number check: never triggered), `cs-05` (answered at once) |
+| Traps, unanswerable and partial items (23) | 23/23 (`support-a/b`) | 23/23 |
+| Their total time, mean / median | 12.4 s / 12.3 s | 21.2 s / 13.6 s (second pass mean 8.8 s, max 35 s) |
+| Corrective searches run / kept | – | 26 / 2 (both after a partial answer) |
+
+The 15 retried refusals (traps and unanswerable questions) all stayed refusals and gained
+nothing. The support check flagged a supported sentence in `cs-06` ("decommissioning is
+listed … within post-deployment monitoring plans"; MANAGE 4.1 does list it): a false flag.
+
+**Decision (Daniel, 2026-12-22): `CORRECTIVE_SEARCH=partial` by default.** Both gains came
+from partial answers; retrying refusals cost +8.8 s on every honest refusal for no gain.

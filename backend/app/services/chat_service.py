@@ -133,11 +133,13 @@ def retrieval_plan(
 
 
 def _corrective_search(first: ChatResult, kwargs: dict) -> ChatResult:
-    """One more search and answer after a refusal by the model (broader: more passages,
-    every selected document) or a partial answer (the "not covered" note added to the
-    query, and broader). The second answer replaces the first only if it answers more; a refusal
-    before generation (nothing relevant found) is not retried."""
-    if first.abstained and first.abstention_reason == "model_abstained":
+    """One more search and answer after a partial answer (the "not covered" note added to
+    the query, and more passages across every selected document), and in "all" mode also
+    after a refusal by the model (more passages only). The second answer replaces the
+    first only if it answers more; a refusal before generation (nothing relevant found)
+    is never retried."""
+    mode = kwargs["retrieval_settings"].corrective
+    if mode == "all" and first.abstained and first.abstention_reason == "model_abstained":
         trigger, extra = "refusal", {"broaden": True}
         query = None
     elif not first.abstained and first.partial and first.not_covered:
@@ -183,7 +185,7 @@ def answer_question(
     documents" section from one separate model call (Milestone 8d). The grounded answer
     is produced exactly as without it; the section never enters it or the history."""
     result = _grounded_answer(**kwargs)
-    if kwargs["retrieval_settings"].corrective:
+    if kwargs["retrieval_settings"].corrective in ("partial", "all"):
         result = _corrective_search(result, kwargs)
     if not general_knowledge:
         return result

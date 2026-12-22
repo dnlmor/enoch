@@ -305,8 +305,9 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--corrective",
-        choices=["on", "off"],
-        help="search and answer once more after a refusal or partial answer",
+        choices=["off", "partial", "all", "on"],
+        help="search and answer once more after a partial answer (partial), also after a "
+        "refusal (all; 'on' = all), or never (off). Default: CORRECTIVE_SEARCH",
     )
     return parser.parse_args()
 
@@ -354,7 +355,7 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
     if args.neighbour_passages:
         update["context_neighbour_passages"] = args.neighbour_passages
     if args.corrective:
-        update["corrective_search"] = args.corrective == "on"
+        update["corrective_search"] = {"on": "all"}.get(args.corrective, args.corrective)
     return settings.model_copy(update=update) if update else settings
 
 
@@ -838,7 +839,11 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             if cfg["retrieval"].get("neighbours")
             else ""
         )
-        + (" · corrective search on" if cfg["retrieval"].get("corrective") else "")
+        + (
+            f" · corrective search: {cfg['retrieval']['corrective']}"
+            if cfg["retrieval"].get("corrective") not in (None, False, "off")
+            else ""
+        )
         + (f" ({cfg['retrieval']['rerank_candidates']} candidates)" if cfg.get("reranker") else "")
         + f" · follow-ups={cfg.get('followup', 'context')}"
         + (" · every document searched for every question" if cfg["all_documents"] else ""),

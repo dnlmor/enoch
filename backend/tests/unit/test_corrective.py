@@ -17,7 +17,7 @@ PASSAGES = [
 SETTINGS = Settings(database_url="postgresql://u:p@127.0.0.1:5432/x")
 
 
-def ask(replies, corrective=True, question="What discount does the Student Pass give?"):
+def ask(replies, corrective="all", question="What discount does the Student Pass give?"):
     repo, embedder = InMemoryDocumentRepository(), KeywordEmbedder()
     owner = uuid4()
     doc = ready_document(repo, owner, PASSAGES, filename="report.pdf")
@@ -64,7 +64,22 @@ def test_the_first_answer_stays_when_the_second_answers_no_more():
 
 
 def test_no_second_search_when_off_or_when_answered():
-    _, llm, stages = ask([ABSTENTION_MESSAGE], corrective=False)
+    _, llm, stages = ask([ABSTENTION_MESSAGE], corrective="off")
     assert len(llm.calls) == 1 and "searching_again" not in stages
     result, llm, _ = ask([ANSWER])
     assert len(llm.calls) == 1 and result.corrective is None
+
+
+def test_partial_mode_retries_partial_answers_but_not_refusals():
+    partial = f"The Student Pass gives a 20 percent discount [S1].\n\n{NOT_COVERED_PREFIX} hours"
+    result, llm, _ = ask([partial, ANSWER], corrective="partial")
+    assert result.corrective == "partial" and result.corrective_kept
+    refused, llm, _ = ask([ABSTENTION_MESSAGE, ANSWER], corrective="partial")
+    assert len(llm.calls) == 1 and refused.abstained and refused.corrective is None
+
+
+def test_the_setting_defaults_to_partial_and_reads_booleans():
+    base = {"database_url": "postgresql://u:p@127.0.0.1:5432/x"}
+    assert Settings(**base).retrieval.corrective == "partial"
+    assert Settings(**base, corrective_search="true").retrieval.corrective == "all"
+    assert Settings(**base, corrective_search=False).retrieval.corrective == "off"
