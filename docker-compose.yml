@@ -1,0 +1,68 @@
+# Enoch with Docker Compose: database, backend and web app in containers; the language
+# model runs in Ollama on the host (on a Mac, Ollama needs the Apple GPU, which
+# containers cannot use).
+#
+#   ollama pull qwen3.5:9b        # once, on the host (about 6.6 GB)
+#   docker compose up --build     # then open http://127.0.0.1:8080
+#
+# The web app and API are published on 127.0.0.1 only; the database is not published. On Linux, where host.docker.internal does
+# not reach a host service bound to 127.0.0.1, run Ollama in a container instead:
+#   OLLAMA_BASE_URL=http://ollama:11434 docker compose --profile ollama up --build
+#   docker compose exec ollama ollama pull qwen3.5:9b
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: postgres  # local only: the port is not reachable from the network
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No published port: only the backend, on the compose network, talks to the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+      CORS_ORIGINS: '["http://127.0.0.1:8080","http://localhost:8080"]'
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Linux; Docker Desktop provides it already
+    volumes:
+      - backend-data:/data  # uploaded files and the embedding model cache
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:8000/api/v1
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0  # inside the container network only; no port is published
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  db-data:
+  backend-data:
+  ollama-models:

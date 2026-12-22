@@ -1,0 +1,20 @@
+# Never send secrets, local data or build output to the Docker build.
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+.git
+.github
+backend/storage
+data
+docs
+_to_review
+supabase/.temp
+supabase/.branches
+**/.DS_Store
