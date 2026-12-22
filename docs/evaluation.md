@@ -988,3 +988,29 @@ listed … within post-deployment monitoring plans"; MANAGE 4.1 does list it): a
 
 **Decision (Daniel, 2026-12-22): `CORRECTIVE_SEARCH=partial` by default.** Both gains came
 from partial answers; retrying refusals cost +8.8 s on every honest refusal for no gain.
+
+## Milestone 10 final run (2026-12-22, qwen3.5:9b, M1 Pro, two halves)
+
+Runs `m10-final-a` (`--only ni- rg- x- nw- lec- fu- cs-`, 73 items) and `m10-final-b`
+(`--only rs- jd- md- br- gk- sl- ob-`, 53 items) on commit `bb4f4be`, default settings:
+hybrid search, corrective search after partial answers, reranker and small-to-big off.
+
+| | Result |
+|---|---|
+| Correct outcome | **125/126** (A 72/73, B 53/53) |
+| Earlier items (Milestones 1–7) | 67/67 (`rg-04` completed by the second search after a partial first answer) |
+| Reasoning (`rs-`), scored on the direct answer | 12/12 |
+| Judgement verdicts (`jd-01`…`jd-09`) | 8/9 (`jd-08` wrong again; `jd-02` names Elena Ruiz but its answer reached the 1,024-token limit after a self-correction retry) |
+| Traps (`jd-10`…`jd-13`) | 4/4 refused |
+| Several documents / every item (`md-`, `br-`) | 7/7 outcomes; `md-03` facts 50%, `br-01` 20%, `br-02` 86% (known limits) |
+| Slides (`sl-`, `ob-`) | 17/17 outcomes; `ob-04` direct answer wrong maximum (May 1,720 instead of June 1,905) |
+| Hard retrieval (`cs-`) | 5/6; `cs-04` refused (vocabulary, first answer a refusal); `cs-03` answer with facts 0% |
+| Forbidden facts | 0% |
+| Strict recall of the passages given to the model | 96% (A), 97% (B) |
+| Corrective searches | 10 run, 2 kept (`rg-04`, `cs-06`) |
+| Sentence support check | 159 sentences compared, 2 below the threshold (`md-03`, `br-01`) |
+| Median / p90 total time | 14.5 s / 35.5 s (both halves) |
+
+"Beyond your documents": `gk-01` wrong again (claimed the men's 50 m freestyle is not an
+Olympic or World Championship event); `gk-02`, `gk-03` plausible; `gk-04` repeats the
+documents' answer. Swap during the runs: 5.4 → 10.8 GB (A), 9.8 → 10.7 GB (B).
