@@ -25,6 +25,7 @@ const CARD =
 const FIELD =
   /^[ \t]*(?:[-*•][ \t]+)?\**[ \t]*(from the documents|why|assumes|to check)[ \t]*\**[ \t]*:[ \t]*\**[ \t]*/i
 const CITATION = /\[S\d+\]/i
+const NOTHING = /^\W*(?:none|nothing|n\/?a|-+)?\W*$/i
 const FIELDS = {
   'from the documents': 'evidence',
   why: 'why',
@@ -32,7 +33,8 @@ const FIELDS = {
   'to check': 'check',
 } as const
 
-/** The cards in an answer, or null: at least two cards, each titled and citing its facts. */
+/** The cards in an answer, or null: at least two titled cards, two or more citing facts
+ * from the documents (an argument the documents give nothing for stays a card). */
 export function parseIdeaCards(text: string): { intro: string; cards: IdeaCard[] } | null {
   const starts = [...text.matchAll(CARD)]
   if (starts.length < 2) return null
@@ -60,8 +62,10 @@ export function parseIdeaCards(text: string): { intro: string; cards: IdeaCard[]
         card[current] = `${card[current]} ${line.trim()}`.trim()
       }
     }
-    if (!card.title || !CITATION.test(card.evidence)) return null
+    if (!card.title) return null
+    if (!CITATION.test(card.evidence) && NOTHING.test(card.evidence)) card.evidence = ''
     cards.push(card)
   }
+  if (cards.filter((c) => CITATION.test(c.evidence)).length < 2) return null
   return { intro: text.slice(0, starts[0].index).trim(), cards }
 }

@@ -55,7 +55,18 @@ def test_answers_not_written_as_cards_stay_plain_text():
     one = "Idea: Early access\nFrom the documents: Six cafes in Spain [S2]."
     assert parse_idea_cards(one) is None  # a single card is not a set of ideas
     uncited = one + "\n\nIdea: Decaf stamps\nFrom the documents: A decaf range is planned."
-    assert parse_idea_cards(uncited) is None  # every card must cite its facts
+    assert parse_idea_cards(uncited) is None  # at least two cards must cite their facts
+
+
+def test_an_argument_without_document_support_stays_a_card():
+    text = (
+        "For: Spring dates\nFrom the documents: Dates: 14 to 21 April 2027 [S1].\n\n"
+        "Against: Nothing in the documents\nFrom the documents: None\n"
+        "Why: The plan names no downside.\n\n"
+        "For: Small squad\nFrom the documents: Squad: 24 swimmers [S1]."
+    )
+    parsed = parse_idea_cards(text)
+    assert parsed and len(parsed.cards) == 3 and parsed.cards[1].evidence == ""
 
 
 def test_the_hint_is_used_only_for_brainstorm_questions_when_on():

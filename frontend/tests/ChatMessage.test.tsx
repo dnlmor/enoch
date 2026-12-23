@@ -52,6 +52,23 @@ describe('ChatMessage', () => {
     expect(screen.getByText('Two ways to fill the new cafes.')).toBeInTheDocument()
   })
 
+  it('keeps an argument the documents give nothing for as a card', () => {
+    const answer = [
+      'For: Spring dates',
+      'From the documents: Latin America grew fastest [S1].',
+      '',
+      'Against: Nothing in the documents',
+      'From the documents: None',
+      '',
+      'For: Small squad',
+      'From the documents: The plan is still under study [S1].',
+    ].join('\n')
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, answer } }} onRetry={vi.fn()} />)
+    const cards = within(screen.getByRole('list', { name: 'Ideas' })).getAllByRole('listitem')
+    expect(cards).toHaveLength(3)
+    expect(cards[1]).toHaveTextContent('From the documents: nothing on this.')
+  })
+
   it('keeps an answer that is not written as cards as ordinary text', () => {
     const answer = 'Idea: Early access\nFrom the documents: Latin America grew fastest [S1].'
     render(<ChatMessage turn={{ ...base, response: { ...ANSWER, answer } }} onRetry={vi.fn()} />)

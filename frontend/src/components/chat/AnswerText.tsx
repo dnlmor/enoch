@@ -229,7 +229,11 @@ function IdeaCardView({ card, props }: { card: IdeaCard; props: AnswerTextProps 
       </h4>
       <p className="mt-2">
         <span className="font-medium text-zinc-900">From the documents: </span>
-        <Inline text={card.evidence} props={props} />
+        {card.evidence ? (
+          <Inline text={card.evidence} props={props} />
+        ) : (
+          <span className="text-zinc-500">nothing on this.</span>
+        )}
       </p>
       {own.length > 0 && (
         <section

@@ -112,9 +112,11 @@ _BRAINSTORM = re.compile(
 # Brainstorm answers as idea cards (Milestone 10): what the documents say kept apart from
 # Enoch's own reasoning and assumptions. Parsed by app/generation/ideas.py and the UI.
 IDEA_CARDS_HINT = (
-    "This question asks for ideas or arguments. Start with one sentence that sums up your "
-    "answer. Then write three to five cards, separated by a blank line, each exactly in "
-    "this form:\n"
+    "This question asks for ideas or arguments. If the sources give relevant facts but no "
+    "ready-made ideas, build the ideas yourself from those facts: that is what the "
+    "question asks. Start with one sentence that sums up your answer. Then write three or "
+    "four cards, separated by a blank line, each exactly in this form, with one or two "
+    "short sentences per line:\n"
     "Idea: <a short title> (for arguments, write For: or Against: instead of Idea:)\n"
     "From the documents: <the facts it builds on, each cited>\n"
     "Why: <your reasoning from those facts>\n"

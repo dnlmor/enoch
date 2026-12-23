@@ -21,6 +21,7 @@ _FIELD = re.compile(
     re.IGNORECASE,
 )
 _CITATION = re.compile(r"\[S\d+\]", re.IGNORECASE)
+_NOTHING = re.compile(r"^\W*(?:none|nothing|n/?a|-+)?\W*$", re.IGNORECASE)
 FIELDS = {"from the documents": "evidence", "why": "why", "assumes": "assumes", "to check": "check"}
 
 
@@ -43,7 +44,8 @@ class IdeaCards:
 
 def parse_idea_cards(text: str) -> IdeaCards | None:
     """The cards in an answer, or None when it is not (validly) written as cards: at
-    least two cards, each with a title and cited facts from the documents."""
+    least two cards, every card titled, and at least two citing facts from the documents
+    (an argument the documents give nothing for, said so, is kept as a card)."""
     starts = list(_CARD.finditer(text))
     if len(starts) < 2:
         return None
@@ -63,7 +65,11 @@ def parse_idea_cards(text: str) -> IdeaCards | None:
                 setattr(card, current, f"{getattr(card, current)} {line.strip()}".strip())
             else:
                 card.extra.append(line.strip())
-        if not card.title or not _CITATION.search(card.evidence):
+        if not card.title:
             return None
+        if not _CITATION.search(card.evidence) and _NOTHING.match(card.evidence):
+            card.evidence = ""  # "From the documents: None"
         cards.append(card)
+    if sum(1 for c in cards if _CITATION.search(c.evidence)) < 2:
+        return None
     return IdeaCards(intro=text[: starts[0].start()].strip(), cards=cards)
