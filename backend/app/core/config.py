@@ -72,8 +72,12 @@ class Settings(BaseSettings):
     # (none for the MVP question) and added 8-19 s; kept for weaker models (V1.5).
     judgement_two_step: bool = False
     # Superlative check ("the most", "the lowest", "the fastest"): the value the answer
-    # names is compared with the others in the cited passage. Off until measured.
-    verdict_check: bool = False
+    # names is compared with the others in the cited passage; one retry when it is
+    # wrong. On since 2026-12-23 (jd-/ob- items: 1 retry, which fixed jd-08; no false
+    # alarms in 341 recorded answers).
+    verdict_check: bool = True
+    # Brainstorm answers as idea cards. Off until measured.
+    idea_cards: bool = False
     # Slide pictures (9b-2): described by the model at upload, labelled as model-written.
     # Only pictures shown at least PICTURE_MIN_SHARE of the slide's width and height
     # (icons and logos are skipped), at most PICTURE_MAX_PER_DOCUMENT per presentation.
@@ -206,6 +210,7 @@ class Settings(BaseSettings):
             think=self.ollama_think,
             judgement_two_step=self.judgement_two_step,
             verdict_check=self.verdict_check,
+            idea_cards=self.idea_cards,
             question_first=self.prompt_question_first,
         )
 

@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { parseIdeaCards, type IdeaCard } from '../../lib/ideas'
 import { groupAriaLabel, groupLabel, groupSources, splitReasoning } from '../../lib/sources'
 import type { Citation } from '../../types/api'
 
@@ -162,6 +163,19 @@ function Blocks({ text, props }: { text: string; props: AnswerTextProps }) {
 /** Renders an answer: paragraphs, lists, each [S#] run as a document-and-page chip, and
  * Enoch's own reasoning set apart from what the documents state. */
 export function AnswerText(props: AnswerTextProps) {
+  const ideas = parseIdeaCards(props.text)
+  if (ideas) {
+    return (
+      <div className="max-w-[68ch] space-y-3.5 text-[15px] leading-[1.7] text-zinc-800">
+        {ideas.intro && <Blocks text={ideas.intro} props={props} />}
+        <ol aria-label="Ideas" className="space-y-3">
+          {ideas.cards.map((card, i) => (
+            <IdeaCardView key={i} card={card} props={props} />
+          ))}
+        </ol>
+      </div>
+    )
+  }
   const { facts, reasoning } = splitReasoning(props.text)
   return (
     <div className="max-w-[68ch] space-y-3.5 text-[15px] leading-[1.7] text-zinc-800">
@@ -190,5 +204,53 @@ function List({ ordered, children }: { ordered: boolean; children: ReactNode }) 
     <ol className={className}>{children}</ol>
   ) : (
     <ul className={className}>{children}</ul>
+  )
+}
+
+const KIND_LABEL = { idea: 'Idea', for: 'For', against: 'Against' } as const
+
+/** One idea: the cited facts it builds on, then Enoch's reasoning, assumptions and what
+ * to check, set apart as not stated in the documents. */
+function IdeaCardView({ card, props }: { card: IdeaCard; props: AnswerTextProps }) {
+  const own = (
+    [
+      ['Why', card.why],
+      ['Assumes', card.assumes],
+      ['To check', card.check],
+    ] as const
+  ).filter(([, text]) => text)
+  return (
+    <li className="rounded-lg border border-zinc-200 bg-white px-4 py-3.5">
+      <h4 className="text-[15px] leading-snug font-semibold text-zinc-950">
+        <span className="mr-2 text-[11.5px] font-semibold tracking-wide text-accent uppercase">
+          {KIND_LABEL[card.kind]}
+        </span>
+        {card.title}
+      </h4>
+      <p className="mt-2">
+        <span className="font-medium text-zinc-900">From the documents: </span>
+        <Inline text={card.evidence} props={props} />
+      </p>
+      {own.length > 0 && (
+        <section
+          aria-label="Enoch's reasoning"
+          className="mt-2.5 border-l-2 border-accent-line pl-3 text-[14px] leading-relaxed"
+        >
+          <dl className="space-y-1">
+            {own.map(([label, text]) => (
+              <div key={label}>
+                <dt className="inline font-medium text-zinc-900">{label}: </dt>
+                <dd className="inline text-zinc-700">
+                  <Inline text={text} props={props} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="pt-1 text-xs text-zinc-500">
+            Enoch's reasoning. The documents don't state this directly.
+          </p>
+        </section>
+      )}
+    </li>
   )
 }

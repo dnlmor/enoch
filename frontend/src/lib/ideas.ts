@@ -1,0 +1,67 @@
+/**
+ * Idea cards: a brainstorm answer written as separate ideas (or arguments for and
+ * against), each saying what comes from the documents and what is Enoch's own reasoning.
+ * Mirrors backend/app/generation/ideas.py; an answer that doesn't follow the shape is
+ * shown as ordinary text.
+ */
+
+export type IdeaKind = 'idea' | 'for' | 'against'
+
+export interface IdeaCard {
+  kind: IdeaKind
+  title: string
+  /** Facts from the documents, cited. */
+  evidence: string
+  /** Enoch's reasoning from those facts. */
+  why: string
+  /** What the idea takes for granted that the documents don't say. */
+  assumes: string
+  /** What to find out before acting on it. */
+  check: string
+}
+
+const CARD =
+  /^[ \t]*(?:#+[ \t]*|[-*•][ \t]+|\d+[.)][ \t]+)?\**[ \t]*(idea|for|against)[ \t]*\**[ \t]*:[ \t]*\**[ \t]*(.*?)[ \t]*\**[ \t]*$/gim
+const FIELD =
+  /^[ \t]*(?:[-*•][ \t]+)?\**[ \t]*(from the documents|why|assumes|to check)[ \t]*\**[ \t]*:[ \t]*\**[ \t]*/i
+const CITATION = /\[S\d+\]/i
+const FIELDS = {
+  'from the documents': 'evidence',
+  why: 'why',
+  assumes: 'assumes',
+  'to check': 'check',
+} as const
+
+/** The cards in an answer, or null: at least two cards, each titled and citing its facts. */
+export function parseIdeaCards(text: string): { intro: string; cards: IdeaCard[] } | null {
+  const starts = [...text.matchAll(CARD)]
+  if (starts.length < 2) return null
+  const cards: IdeaCard[] = []
+  for (let n = 0; n < starts.length; n++) {
+    const start = starts[n]
+    const from = (start.index ?? 0) + start[0].length
+    const to = n + 1 < starts.length ? (starts[n + 1].index ?? text.length) : text.length
+    const card: IdeaCard = {
+      kind: start[1].toLowerCase() as IdeaKind,
+      title: start[2].trim(),
+      evidence: '',
+      why: '',
+      assumes: '',
+      check: '',
+    }
+    let current: (typeof FIELDS)[keyof typeof FIELDS] | null = null
+    for (const line of text.slice(from, to).split('\n')) {
+      if (!line.trim()) continue
+      const m = FIELD.exec(line)
+      if (m) {
+        current = FIELDS[m[1].toLowerCase() as keyof typeof FIELDS]
+        card[current] = line.slice(m[0].length).trim()
+      } else if (current) {
+        card[current] = `${card[current]} ${line.trim()}`.trim()
+      }
+    }
+    if (!card.title || !CITATION.test(card.evidence)) return null
+    cards.push(card)
+  }
+  return { intro: text.slice(0, starts[0].index).trim(), cards }
+}

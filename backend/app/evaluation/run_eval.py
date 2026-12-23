@@ -48,6 +48,7 @@ from app.evaluation.metrics import (
     reciprocal_rank,
 )
 from app.generation.followup import context_search_query
+from app.generation.ideas import parse_idea_cards
 from app.generation.llm_client import OllamaClient
 from app.generation.pictures import PictureDescriber
 from app.generation.prompts import REASONING_HEADING
@@ -158,6 +159,7 @@ class ItemResult:
     corrective_kept: bool = False  # its answer replaced the first
     verdict_retried: bool = False  # the verdict check asked the model again
     verdict_problems: list[str] = field(default_factory=list)  # still flagged at the end
+    idea_cards: int | None = None  # brainstorm answers: cards parsed (0 = plain text)
 
 
 def main() -> None:
@@ -312,6 +314,11 @@ def _parse_args() -> argparse.Namespace:
         "refusal (all; 'on' = all), or never (off). Default: CORRECTIVE_SEARCH",
     )
     parser.add_argument(
+        "--idea-cards",
+        choices=["on", "off"],
+        help="write brainstorm answers as idea cards (facts, reasoning, assumptions, checks)",
+    )
+    parser.add_argument(
         "--verdict-check",
         choices=["on", "off"],
         help="check superlative verdicts against the cited passage, retry once if wrong",
@@ -345,6 +352,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["ollama_think"] = None if args.think == "default" else args.think == "on"
     if args.two_step:
         update["judgement_two_step"] = args.two_step == "on"
+    if args.idea_cards:
+        update["idea_cards"] = args.idea_cards == "on"
     if args.verdict_check:
         update["verdict_check"] = args.verdict_check == "on"
     if args.pictures:
@@ -601,6 +610,9 @@ def _run_item(
     result.corrective_kept = chat.corrective_kept
     result.verdict_retried = chat.verdict_retried
     result.verdict_problems = list(chat.verdict_problems)
+    if chat.mode == "brainstorm" and not chat.abstained:
+        parsed = parse_idea_cards(chat.answer)
+        result.idea_cards = len(parsed.cards) if parsed else 0
     if strict:
         result.context_recall = evidence_recall(
             [
@@ -694,6 +706,10 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                     lambda r: bool(r.beyond_documents),
                 ),
                 "beyond_markers_removed": sum(r.beyond_markers_removed for r in generated),
+                "idea_cards_rate": _rate(
+                    [r for r in generated if r.idea_cards is not None],
+                    lambda r: bool(r.idea_cards),
+                ),
                 "routing_accuracy": _rate(
                     [r for r in generated if r.mode is not None],
                     lambda r: r.mode == r.expected_mode,
@@ -801,6 +817,7 @@ PCT_KEYS = [
     ("retry_rate", "Answers retried after a failed arithmetic check"),
     ("self_correction_rate", "Answers retried after correcting themselves midway"),
     ("routing_accuracy", "Questions routed to the expected mode"),
+    ("idea_cards_rate", "Brainstorm answers shown as idea cards"),
     ("beyond_given", "'Beyond your documents' given, when asked"),
 ]
 COUNT_KEYS = [
@@ -951,6 +968,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             if r.corrective:
                 kept = "kept" if r.corrective_kept else "not kept"
                 problems.append(f"corrective search after a {r.corrective} ({kept})")
+            if r.idea_cards == 0:
+                problems.append("brainstorm answer not written as idea cards")
             if r.verdict_retried:
                 problems.append("verdict check retried")
             for text in r.verdict_problems:

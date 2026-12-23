@@ -20,5 +20,7 @@ class GenerationOptions:
     # Superlative verdicts ("the most", "the fastest") checked against the other values in
     # the cited passage; a wrong pick gets one retry and is flagged if it stays wrong.
     verdict_check: bool = False
+    # Brainstorm answers as idea cards (facts / reasoning / assumptions / what to check).
+    idea_cards: bool = False
     # JSON schema the reply must follow (Ollama's `format`); None for free text.
     response_format: dict | None = None

@@ -109,6 +109,22 @@ _BRAINSTORM = re.compile(
     re.IGNORECASE,
 )
 
+# Brainstorm answers as idea cards (Milestone 10): what the documents say kept apart from
+# Enoch's own reasoning and assumptions. Parsed by app/generation/ideas.py and the UI.
+IDEA_CARDS_HINT = (
+    "This question asks for ideas or arguments. Start with one sentence that sums up your "
+    "answer. Then write three to five cards, separated by a blank line, each exactly in "
+    "this form:\n"
+    "Idea: <a short title> (for arguments, write For: or Against: instead of Idea:)\n"
+    "From the documents: <the facts it builds on, each cited>\n"
+    "Why: <your reasoning from those facts>\n"
+    "Assumes: <what it takes for granted that the sources do not say>\n"
+    "To check: <what to find out before acting on it>\n"
+    "Only the From the documents line states facts. Put no outside facts and no new "
+    "numbers on the other lines. Do not add a note about information the question did "
+    "not ask for, such as costs, projections or market data."
+)
+
 # Several selected documents, and a question about them as a set (Milestone 8c).
 COMPARE_HINT = (
     "This question is about several documents. Answer document by document: for each "
@@ -165,7 +181,9 @@ def route_question(question: str, documents: int = 1) -> QuestionMode:
     return "lookup"
 
 
-def mode_hint(mode: str) -> str | None:
+def mode_hint(mode: str, idea_cards: bool = False) -> str | None:
+    if mode == "brainstorm" and idea_cards:
+        return IDEA_CARDS_HINT
     return MODE_HINTS.get(mode)
 
 
@@ -224,13 +242,15 @@ def build_messages(
     question_first: bool = True,
     history: str | None = None,
     mode: str | None = None,
+    idea_cards: bool = False,
 ) -> list[dict[str, str]]:
     """`history` is the rendered earlier conversation (context only, never a source)."""
     rendered = "\n\n".join(render_source(s) for s in sources)
     extra = mode_hint(
         route_question(question, len({s.hit.document_id for s in sources}))
         if mode is None
-        else mode
+        else mode,
+        idea_cards,
     )
     hint = f"{extra}\n" if extra else ""
     if question_first:

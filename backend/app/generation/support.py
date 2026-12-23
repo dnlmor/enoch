@@ -195,6 +195,14 @@ def passage_sentences(passage: str) -> list[str]:
 # marked (3 of 160), and 98% of claims cited to another passage of the same answer.
 LOW_SUPPORT = 0.5
 
+_FROM_DOCUMENTS = re.compile(r"^\W*from the documents\W*:\s*", re.IGNORECASE)
+
+
+def _is_card_fact(claim: str, card_facts: str) -> bool:
+    core = _FROM_DOCUMENTS.sub("", claim).strip()
+    return bool(card_facts and core and core[:60] in card_facts)
+
+
 _ABSENCE = re.compile(
     r"\b(?:does not|do not|doesn't|don't|did not|not (?:mention|specify|describe|state|say|"
     r"include|give|provide)|no (?:mention|information|details?|data)|only (?:specify|specifies|"
@@ -229,10 +237,18 @@ def check_claims(answer: str, passages: dict[str, str], mode: str) -> list[Claim
     results: list[ClaimSupport] = []
     scorer = OverlapScorer()
     in_passages = set().union(*(numbers_in(p) for p in passages.values())) if passages else set()
+    card_facts = ""
+    if mode == "brainstorm":
+        from app.generation.ideas import parse_idea_cards  # noqa: PLC0415
+
+        parsed = parse_idea_cards(answer)
+        if parsed:
+            card_facts = " ".join(_clean(c.evidence) for c in parsed.cards)
     for claim in extract_claims(answer):
         cited = [passages[i] for i in claim.source_ids if i in passages]
         skipped = None
-        if mode == "brainstorm":
+        if mode == "brainstorm" and not _is_card_fact(claim.text, card_facts):
+            # Ideas are Enoch's own; an idea card's "From the documents" line is a fact.
             skipped = "idea"
         elif len(cited) != len(claim.source_ids):
             skipped = "unknown_source"
@@ -242,7 +258,8 @@ def check_claims(answer: str, passages: dict[str, str], mode: str) -> list[Claim
             skipped = "absence"
         elif numbers_in(claim.own_text) - in_passages:
             skipped = "calculation"
-        score = None if skipped else scorer.score(claim.own_text, cited)
+        own = _FROM_DOCUMENTS.sub("", claim.own_text)
+        score = None if skipped else scorer.score(own, cited)
         results.append(ClaimSupport(claim.text, claim.source_ids, score, skipped))
     return results
 

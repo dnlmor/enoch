@@ -304,7 +304,7 @@ def _grounded_answer(
     extra = copies * embedder.count_tokens(prompt_question)
     if history_text:
         extra += embedder.count_tokens(history_text)
-    hint = mode_hint(mode)
+    hint = mode_hint(mode, options.idea_cards)
     if hint:
         extra += embedder.count_tokens(hint)
     budget = context_budget(options, extra)
@@ -406,6 +406,7 @@ def _grounded_answer(
         question_first=options.question_first,
         history=history_text,
         mode=mode,
+        idea_cards=options.idea_cards,
     )
     if mode == "judgement" and options.judgement_two_step:
         # Step A: list the relevant facts as JSON; rows their passage doesn't support are

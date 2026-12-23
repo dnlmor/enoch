@@ -1014,3 +1014,34 @@ hybrid search, corrective search after partial answers, reranker and small-to-bi
 "Beyond your documents": `gk-01` wrong again (claimed the men's 50 m freestyle is not an
 Olympic or World Championship event); `gk-02`, `gk-03` plausible; `gk-04` repeats the
 documents' answer. Swap during the runs: 5.4 → 10.8 GB (A), 9.8 → 10.7 GB (B).
+
+## Milestone 10, step 5: verdict check (2026-12-23)
+
+A superlative in the direct answer ("the most", "the lowest", "the fastest") is checked
+against the cited passage: the value the answer names is compared with the other values
+there of the same kind (same unit or same `label = value` layout; totals and the same
+label in another year are not rivals; times compared in seconds). A wrong pick gets one
+retry naming the larger (smaller) value; still wrong, the answer is kept and flagged in
+the trace (the check reads numbers only, so it never withholds an answer).
+`backend/app/generation/verdicts.py`, setting `VERDICT_CHECK`, eval `--verdict-check`.
+
+Replay over 341 recorded answers (nine earlier runs): 5 flagged, all real errors (`jd-08`
+four times, `ob-04` once); two false-alarm patterns found in the first version (a total
+taken as a rival in `jd-07`; a non-verdict number taken as the claim in `ob-04`) and fixed
+before wiring it in.
+
+Live runs, `--only jd- ob-` (23 items), seed 42: `verdict-off` vs `verdict-on`.
+
+| | off | on |
+|---|---|---|
+| Verdict retries | – | 1 (`jd-08`: 35 percent → 40 percent, fixed) |
+| Still flagged after the retry | – | 0 |
+| Correct outcome | 23/23 | 23/23 |
+| Fact recall | 94% | 100% |
+| Median / p90 total time | 11.7 s / 21.2 s | 12.2 s / 24.9 s |
+
+The fact-recall and citation differences (`jd-02` refused in `off`, `jd-01` worded its
+reasoning differently) are run-to-run variation, not the check: neither was retried. In
+`off`, `jd-08` happened to be right first time; `ob-04` was right in both runs, so the
+retry is shown on one real case. Decision: **on by default** (no cost unless it flags, no
+false alarms so far).

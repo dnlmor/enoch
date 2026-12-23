@@ -3434,6 +3434,98 @@
       ],
       "notes": "Corrective search (M10 step 4): known limit: 'retire' never reaches the decommissioning passage, even with 10 passages; expected to be refused.",
       "status": "draft"
+    },
+    {
+      "id": "ic-01",
+      "question": "Suggest ways Harbour Swim Club could reach its membership target for 2027.",
+      "documents": [
+        "deck"
+      ],
+      "type": "reasoning",
+      "mode": "brainstorm",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "deck",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "480"
+        ],
+        [
+          "412"
+        ]
+      ],
+      "notes": "Idea cards (M10): ideas must build on the membership slide (412 members, target 480, youth squad of 96). Review the cards by hand.",
+      "status": "draft"
+    },
+    {
+      "id": "ic-02",
+      "question": "Suggest ways Northwind could reduce post-purchase cognitive dissonance among its customers, based on the lecture.",
+      "documents": [
+        "lecture"
+      ],
+      "type": "reasoning",
+      "mode": "brainstorm",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "lecture",
+          "pages": [
+            4
+          ]
+        },
+        {
+          "document": "lecture",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "reassurance",
+          "follow-up",
+          "warrant",
+          "return"
+        ]
+      ],
+      "notes": "Idea cards (M10): ideas from the lecture's reassurance tactics and the Bean Club case slide. Review the cards by hand.",
+      "status": "draft"
+    },
+    {
+      "id": "ic-03",
+      "question": "Give arguments for and against holding the 2027 training camp in Font-Romeu.",
+      "documents": [
+        "deck"
+      ],
+      "type": "reasoning",
+      "mode": "brainstorm",
+      "expect": "answer",
+      "evidence": [
+        {
+          "document": "deck",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        [
+          "Font-Romeu"
+        ],
+        [
+          "1,850",
+          "1850",
+          "altitude"
+        ]
+      ],
+      "notes": "Idea cards (M10), for/against form: the deck gives the place, dates, altitude and squad size, not costs. Review the cards by hand.",
+      "status": "draft"
     }
   ]
 }
