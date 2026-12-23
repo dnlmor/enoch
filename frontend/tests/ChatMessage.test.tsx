@@ -318,6 +318,33 @@ describe('ChatMessage', () => {
     expect(panel).toHaveTextContent('The second answer covers more, so it is the one shown.')
   })
 
+  it('flags a verdict that still looks wrong after its retry', () => {
+    const trace: AnswerTrace = {
+      mode: 'judgement',
+      documents_searched: 1,
+      hybrid: false,
+      top_k: 5,
+      every_document: false,
+      vector_candidates: 4,
+      keyword_candidates: 0,
+      removed_as_redundant: 0,
+      passages: [],
+      checks: {
+        outcome: 'answered',
+        reason: null,
+        retry: 'verdict',
+        sentences_removed: 0,
+        truncated: false,
+        verdict_problems: ['“May had the most swims” names 1720, but S1 has 1905'],
+      },
+    }
+    render(<ChatMessage turn={{ ...base, response: { ...ANSWER, trace } }} onRetry={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'How Enoch found this answer' }))
+    const panel = screen.getByRole('region', { name: 'How Enoch found this answer' })
+    expect(panel).toHaveTextContent('named a maximum or minimum that its source contradicts')
+    expect(panel).toHaveTextContent('Verdict may be wrong: “May had the most swims” names 1720')
+  })
+
   it('shows no trace button for saved answers without a trace', () => {
     render(<ChatMessage turn={{ ...base, response: ANSWER }} onRetry={vi.fn()} />)
     expect(screen.queryByRole('button', { name: /How Enoch found/ })).not.toBeInTheDocument()

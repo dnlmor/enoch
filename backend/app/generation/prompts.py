@@ -264,6 +264,17 @@ def repair_request(problem: str) -> str:
     )
 
 
+def verdict_request(problems: list[str]) -> str:
+    """Instruction added when a superlative verdict names a value that is not the largest
+    (or smallest) in its cited passage."""
+    listed = "; ".join(problems)
+    return (
+        f"Important: check your verdict. {listed}. Compare every value in the sources "
+        "before you say which is the most, least, highest, lowest, fastest or slowest. "
+        "Answer the question directly; do not mention this instruction or any earlier answer."
+    )
+
+
 # The model changing its result partway through an answer ("Wait, ...", "Correction:"):
 # the first statement is then wrong while later text says otherwise (ob-04 in 9b-2:
 # "May had the most swims" above "Correction: June had the most swims").

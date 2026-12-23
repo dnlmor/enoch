@@ -124,6 +124,7 @@ def test_the_answer_comes_with_its_retrieval_trace(ctx):
         "retry": None,
         "sentences_removed": 0,
         "truncated": False,
+        "verdict_problems": [],
     }
     (claim,) = trace["claims"]
     assert claim["sources"] == ["S1"] and claim["skipped"] is None

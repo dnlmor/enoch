@@ -40,8 +40,10 @@ from app.generation.prompts import (
     route_question,
     select_sources,
     self_correction_request,
+    verdict_request,
 )
 from app.generation.support import ClaimSupport, check_claims
+from app.generation.verdicts import check_verdicts
 from app.ingestion.embedder import Embedder
 from app.retrieval.neighbours import add_neighbours
 from app.retrieval.reranker import Reranker
@@ -110,6 +112,10 @@ class ChatResult:
     corrective: str | None = None
     corrective_query: str | None = None
     corrective_kept: bool = False
+    # Verdict check: the first answer named a wrong maximum/minimum and was asked again;
+    # problems still found in the final answer (kept and shown in the trace).
+    verdict_retried: bool = False
+    verdict_problems: tuple[str, ...] = ()
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -340,6 +346,8 @@ def _grounded_answer(
         dropped_sentences=0,
         truncated=False,
         no_direct_answer=False,
+        verdict_retried=False,
+        verdict_problems=(),
     ):
         support = (
             ()
@@ -348,6 +356,8 @@ def _grounded_answer(
         )
         done = time.perf_counter()
         return ChatResult(
+            verdict_retried=verdict_retried,
+            verdict_problems=tuple(verdict_problems),
             no_direct_answer=no_direct_answer,
             prompt_passages=tuple(s.hit for s in sources),
             neighbour_chunk_ids=neighbour_ids,
@@ -436,9 +446,39 @@ def _grounded_answer(
     validated = validate_answer(response.text, sources, question=grounding)
     repaired = False
     self_corrected = False
+    passages = {s.source_id: s.hit.text for s in sources}
+    verdict_problems: list[str] = []
+    verdict_retried = False
     if validated.reason not in REPAIRABLE and not validated.abstained:
         self_corrected = contradicts_itself(response.text)
-    if validated.reason in REPAIRABLE or self_corrected:
+        if not self_corrected and options.verdict_check:
+            verdict_problems = [p.describe() for p in check_verdicts(validated.text, passages)]
+    if verdict_problems:
+        # A superlative naming a value that is not the largest (smallest) in its cited
+        # passage: one retry with the comparison named. Still wrong afterwards, the
+        # answer is kept and the problem shown in the trace (the check reads numbers
+        # only, so it can be wrong; it never withholds an answer).
+        logger.info("Retrying once: verdict check found %s", verdict_problems)
+        retry = [
+            *messages[:-1],
+            {
+                **messages[-1],
+                "content": messages[-1]["content"] + "\n\n" + verdict_request(verdict_problems),
+            },
+        ]
+        second = llm.chat(retry, options)
+        checked = validate_answer(second.text, sources, question=grounding)
+        if not checked.abstained and checked.reason not in REPAIRABLE:
+            response, validated = second, checked
+            verdict_problems = [p.describe() for p in check_verdicts(validated.text, passages)]
+        else:
+            logger.info(
+                "Verdict retry failed another check (%s): first answer kept", checked.reason
+            )
+        verdict_retried = True
+        if verdict_problems:
+            logger.warning("Verdict still looks wrong after the retry: %s", verdict_problems)
+    elif validated.reason in REPAIRABLE or self_corrected:
         # One more try with the problem named (e.g. a sum done by hand and done wrong).
         # The same prompt plus a short note, so the context does not grow; the new
         # answer goes through every check again.
@@ -513,6 +553,8 @@ def _grounded_answer(
         detail=validated.detail,
         dropped_sentences=validated.dropped_sentences,
         no_direct_answer=validated.no_direct_answer,
+        verdict_retried=verdict_retried,
+        verdict_problems=verdict_problems,
         llm_timings={
             k: v
             for k, v in (

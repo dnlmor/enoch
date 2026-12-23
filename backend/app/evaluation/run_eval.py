@@ -156,6 +156,8 @@ class ItemResult:
     no_direct_answer: bool = False  # nothing before "Reasoning:" (recorded, not withheld)
     corrective: str | None = None  # a second search ran: after a "refusal" or "partial"
     corrective_kept: bool = False  # its answer replaced the first
+    verdict_retried: bool = False  # the verdict check asked the model again
+    verdict_problems: list[str] = field(default_factory=list)  # still flagged at the end
 
 
 def main() -> None:
@@ -309,6 +311,11 @@ def _parse_args() -> argparse.Namespace:
         help="search and answer once more after a partial answer (partial), also after a "
         "refusal (all; 'on' = all), or never (off). Default: CORRECTIVE_SEARCH",
     )
+    parser.add_argument(
+        "--verdict-check",
+        choices=["on", "off"],
+        help="check superlative verdicts against the cited passage, retry once if wrong",
+    )
     return parser.parse_args()
 
 
@@ -338,6 +345,8 @@ def _apply_overrides(settings: Settings, args: argparse.Namespace) -> Settings:
         update["ollama_think"] = None if args.think == "default" else args.think == "on"
     if args.two_step:
         update["judgement_two_step"] = args.two_step == "on"
+    if args.verdict_check:
+        update["verdict_check"] = args.verdict_check == "on"
     if args.pictures:
         update["picture_descriptions"] = args.pictures == "on"
     if args.question_first:
@@ -590,6 +599,8 @@ def _run_item(
     result.no_direct_answer = chat.no_direct_answer
     result.corrective = chat.corrective
     result.corrective_kept = chat.corrective_kept
+    result.verdict_retried = chat.verdict_retried
+    result.verdict_problems = list(chat.verdict_problems)
     if strict:
         result.context_recall = evidence_recall(
             [
@@ -693,6 +704,8 @@ def _summary(results: list[ItemResult]) -> dict[str, Any]:
                 "neighbours_added": sum(r.neighbours_added for r in generated),
                 "corrective_runs": sum(1 for r in generated if r.corrective),
                 "corrective_kept": sum(1 for r in generated if r.corrective_kept),
+                "verdict_retries": sum(1 for r in generated if r.verdict_retried),
+                "verdict_flagged": sum(1 for r in generated if r.verdict_problems),
             }
         )
         for key in (
@@ -796,6 +809,8 @@ COUNT_KEYS = [
     ("neighbours_added", "Neighbouring passages added (small-to-big)"),
     ("corrective_runs", "Corrective searches run (after a refusal or partial answer)"),
     ("corrective_kept", "of which the second answer was kept"),
+    ("verdict_retries", "Verdict-check retries (wrong maximum or minimum)"),
+    ("verdict_flagged", "of which still flagged after the retry"),
 ]
 MS_KEYS = [
     ("retrieval_ms", "Retrieval"),
@@ -936,6 +951,10 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
             if r.corrective:
                 kept = "kept" if r.corrective_kept else "not kept"
                 problems.append(f"corrective search after a {r.corrective} ({kept})")
+            if r.verdict_retried:
+                problems.append("verdict check retried")
+            for text in r.verdict_problems:
+                problems.append(f"verdict still flagged: {text[:100]}")
             if r.mode is not None and r.mode != r.expected_mode:
                 problems.append(f"routed as {r.mode}, expected {r.expected_mode}")
             if r.error:

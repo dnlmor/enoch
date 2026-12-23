@@ -17,5 +17,8 @@ class GenerationOptions:
     think: bool | None = None
     # Judgement questions: list and check the facts first, then judge (Milestone 8b).
     judgement_two_step: bool = True
+    # Superlative verdicts ("the most", "the fastest") checked against the other values in
+    # the cited passage; a wrong pick gets one retry and is flagged if it stays wrong.
+    verdict_check: bool = False
     # JSON schema the reply must follow (Ollama's `format`); None for free text.
     response_format: dict | None = None

@@ -89,9 +89,11 @@ export interface AnswerTrace {
   checks: {
     outcome: 'answered' | 'partial' | 'withheld' | 'refused' | 'no_sources'
     reason: string | null
-    retry: 'arithmetic' | 'self_correction' | null
+    retry: 'arithmetic' | 'self_correction' | 'verdict' | null
     sentences_removed: number
     truncated: boolean
+    /** Superlatives that still look wrong after the verdict retry (absent on older answers). */
+    verdict_problems?: string[]
   }
   /** Word-overlap support of each cited sentence (absent on older answers). */
   claims?: TraceClaim[]

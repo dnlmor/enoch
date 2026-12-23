@@ -133,6 +133,13 @@ export function AnswerTrace({
                 ' The first answer failed the number check, so the model was asked once more.'}
               {checks.retry === 'self_correction' &&
                 ' The first answer changed its result midway, so the model was asked once more.'}
+              {checks.retry === 'verdict' &&
+                ' The first answer named a maximum or minimum that its source contradicts, so the model was asked once more.'}
+              {(checks.verdict_problems ?? []).map((p) => (
+                <span key={p} className="mt-1 block text-zinc-900">
+                  Verdict may be wrong: {p}.
+                </span>
+              ))}
               {checks.sentences_removed > 0 &&
                 ` ${checks.sentences_removed} sentence${checks.sentences_removed === 1 ? ' was' : 's were'} removed for unsupported numbers or wrong arithmetic.`}
               {checks.truncated && ' The answer reached the length limit and may be cut off.'}
