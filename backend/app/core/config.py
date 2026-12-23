@@ -76,8 +76,9 @@ class Settings(BaseSettings):
     # wrong. On since 2026-12-23 (jd-/ob- items: 1 retry, which fixed jd-08; no false
     # alarms in 341 recorded answers).
     verdict_check: bool = True
-    # Brainstorm answers as idea cards. Off until measured.
-    idea_cards: bool = False
+    # Brainstorm answers as idea cards (facts / reasoning / assumptions / what to check).
+    # On since 2026-12-23: 5/5 brainstorm items as cards, writing time as without cards.
+    idea_cards: bool = True
     # Slide pictures (9b-2): described by the model at upload, labelled as model-written.
     # Only pictures shown at least PICTURE_MIN_SHARE of the slide's width and height
     # (icons and logos are skipped), at most PICTURE_MAX_PER_DOCUMENT per presentation.

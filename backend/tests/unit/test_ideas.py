@@ -85,6 +85,14 @@ def test_card_facts_are_support_checked_and_the_rest_is_skipped():
     assert all(c.skipped == "idea" for c in claims if c.score is None)
 
 
-def test_defaults_verdict_check_on_idea_cards_off():
+def test_defaults_verdict_check_and_idea_cards_on():
     settings = Settings(database_url="postgresql://u:p@127.0.0.1:5432/x")
-    assert settings.generation.verdict_check and not settings.generation.idea_cards
+    assert settings.generation.verdict_check and settings.generation.idea_cards
+
+
+def test_a_citation_in_a_title_is_left_to_the_facts():
+    text = (
+        "Idea: Offer easy returns [S2].\nFrom the documents: Easy returns reassure [S2].\n\n"
+        "Idea: Follow-up emails\nFrom the documents: Follow-up emails reassure [S2]."
+    )
+    assert parse_idea_cards(text).cards[0].title == "Offer easy returns"

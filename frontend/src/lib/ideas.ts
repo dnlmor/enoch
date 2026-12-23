@@ -45,7 +45,8 @@ export function parseIdeaCards(text: string): { intro: string; cards: IdeaCard[]
     const to = n + 1 < starts.length ? (starts[n + 1].index ?? text.length) : text.length
     const card: IdeaCard = {
       kind: start[1].toLowerCase() as IdeaKind,
-      title: start[2].trim(),
+      // A citation in the title ("Easy returns [S2]") belongs to the facts below it.
+      title: start[2].replace(/\s*\[S\d+\]/gi, '').replace(/^[\s.*]+|[\s.*]+$/g, ''),
       evidence: '',
       why: '',
       assumes: '',

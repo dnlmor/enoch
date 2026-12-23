@@ -1045,3 +1045,33 @@ reasoning differently) are run-to-run variation, not the check: neither was retr
 `off`, `jd-08` happened to be right first time; `ob-04` was right in both runs, so the
 retry is shown on one real case. Decision: **on by default** (no cost unless it flags, no
 false alarms so far).
+
+## Milestone 10, step 6: idea cards (2026-12-23)
+
+Brainstorm and for/against questions are answered as three cards, each with a title
+(Idea, For or Against), **From the documents** (cited facts, word-overlap checked), and
+Enoch's own **Why / Assumes / To check**, shown apart as reasoning the documents don't
+state. Answers are stored as text and the UI parses the cards from it
+(`backend/app/generation/ideas.py`, `frontend/src/lib/ideas.ts`); an answer not in card
+form is shown as ordinary text. Setting `IDEA_CARDS`, eval `--idea-cards`. Three new
+items: `ic-01` (membership target, deck), `ic-02` (cognitive dissonance, lecture),
+`ic-03` (for/against the training camp, deck).
+
+Runs on `rs-06`, `rs-07`, `ic-01`…`ic-03`, seed 42:
+
+| | off | on (3–5 cards) | on2 (3–4 cards) | on3 (3 short cards) |
+|---|---|---|---|---|
+| Shown as idea cards | – | 3/4 | 3/4 | **5/5** |
+| Correct outcome | 5/5 | 4/5 | 4/5 | **5/5** |
+| Writing time p50 | 16.4 s | 30.7 s | 36.2 s | **16.1 s** |
+| Total time p50 / p90 | 22.4 / 54.3 s | 37.4 / 129.0 s | 44.4 / 60.9 s | **23.0 / 42.0 s** |
+| Cited sentences checked / below threshold | 0 / 0 | 29 / 0 | 29 / 0 | 17 / 0 |
+
+What made the difference: exactly three cards, one sentence of at most 20 words per
+line, a short made-up example card, and "build the ideas yourself from the facts" (the
+earlier prompts made `ic-01` decline: three bare numbers and no ready-made strategies).
+`ic-01` in `off` was also a refusal in effect, scored as an answer only because it
+carried a citation. Citation precision is lower with cards (53% vs 73%) because cards
+build on facts from more passages than the items' annotated evidence pages (e.g. `ic-01`
+cites the budget and risk slides); no card fact fell below the support threshold.
+Decision: **on by default**.

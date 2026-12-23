@@ -29,7 +29,7 @@ describe('ChatMessage', () => {
     const answer = [
       'Two ways to fill the new cafes.',
       '',
-      'Idea: Early access for members',
+      'Idea: Early access for members [S1].',
       'From the documents: Latin America grew fastest [S1].',
       'Why: Members already visit often.',
       'Assumes: Members live nearby.',

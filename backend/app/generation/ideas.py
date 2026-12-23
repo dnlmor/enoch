@@ -52,7 +52,9 @@ def parse_idea_cards(text: str) -> IdeaCards | None:
     cards = []
     for n, start in enumerate(starts):
         end = starts[n + 1].start() if n + 1 < len(starts) else len(text)
-        card = IdeaCard(kind=start.group(1).lower(), title=start.group(2).strip())
+        # A citation in the title ("Easy returns [S2]") belongs to the facts below it.
+        title = re.sub(r"\s*\[S\d+\]", "", start.group(2), flags=re.IGNORECASE)
+        card = IdeaCard(kind=start.group(1).lower(), title=title.strip(" .*"))
         current: str | None = None
         for line in text[start.end() : end].splitlines():
             if not line.strip():
