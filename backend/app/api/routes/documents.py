@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Response, UploadFile, status
@@ -24,6 +25,7 @@ from app.schemas.documents import DocumentList, DocumentOut
 from app.services.document_service import delete_document, upload_document
 from app.services.ingestion_service import process_document
 from app.services.summary_service import summarize_document
+from app.storage.base import StorageObjectNotFoundError, key_belongs_to, kind_of
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -86,6 +88,39 @@ def get_document(document_id: UUID, owner_id: OwnerId, repository: Repository) -
         # Same answer whether it doesn't exist or belongs to someone else.
         raise NotFoundError()
     return DocumentOut.from_record(document)
+
+
+_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+@router.get("/{document_id}/file")
+def get_file(
+    document_id: UUID, owner_id: OwnerId, repository: Repository, storage: Storage
+) -> Response:
+    """The original file, to open a cited page: a PDF opens in the browser's viewer
+    (``#page=N`` in the link), a presentation is downloaded (browsers can't show one)."""
+    document = repository.get(owner_id, document_id)
+    if document is None or not key_belongs_to(document.storage_key, owner_id):
+        raise NotFoundError()
+    try:
+        data = storage.read(document.storage_key)
+    except StorageObjectNotFoundError:
+        raise NotFoundError() from None
+    kind = kind_of(document.storage_key)
+    disposition = "inline" if kind == "pdf" else "attachment"
+    return Response(
+        content=data,
+        media_type=_MEDIA_TYPES[kind],
+        headers={
+            # The uploaded name, encoded (RFC 6266): never used as a path anywhere.
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(document.filename)}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

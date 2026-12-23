@@ -461,6 +461,39 @@ describe('ChatMessage', () => {
     expect(within(first).getByText('Latin').tagName).toBe('MARK')
   })
 
+  it('links each passage in the rail to its page in the original file', () => {
+    const response = {
+      ...ANSWER,
+      answer: 'Latin America grew fastest [S1]. The plan grows too [S2].',
+      citations: [
+        ANSWER.citations[0],
+        {
+          ...ANSWER.citations[0],
+          source_id: 'S2',
+          chunk_id: 'c2',
+          document_id: 'doc-2',
+          filename: 'plan.pptx',
+          page_numbers: [5],
+          excerpt: 'Target: 480 members.',
+        },
+      ],
+    }
+    render(
+      <EvidenceProvider>
+        <ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />
+        <EvidenceRail />
+      </EvidenceProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Source 1:/ }))
+    const rail = screen.getByRole('list')
+    const open = within(rail).getByRole('link', { name: 'Open page 2 in the PDF' })
+    expect(open).toHaveAttribute('href', expect.stringMatching(/\/documents\/doc-1\/file#page=2$/))
+    expect(open).toHaveAttribute('target', '_blank')
+    const slides = within(rail).getByRole('link', { name: 'Download the slides' })
+    expect(slides).toHaveAttribute('href', expect.stringMatching(/\/documents\/doc-2\/file$/))
+    expect(slides).toHaveAttribute('download', 'plan.pptx')
+  })
+
   it('shows abstentions as a calm, normal answer', () => {
     const response = { ...ANSWER, abstained: true, answer: 'x', citations: [] }
     render(<ChatMessage turn={{ ...base, response }} onRetry={vi.fn()} />)

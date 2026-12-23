@@ -12,6 +12,13 @@ import type {
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1'
 
+/** The original file of a document: a PDF opens at `page` in the browser's viewer, a
+ * presentation is downloaded. */
+export function documentFileUrl(documentId: string, page?: number): string {
+  const url = `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/file`
+  return page ? `${url}#page=${page}` : url
+}
+
 /** An error with the backend's stable code, safe to show to users. */
 export class ApiError extends Error {
   readonly status: number

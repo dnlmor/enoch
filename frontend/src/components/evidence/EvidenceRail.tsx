@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatPages } from '../../lib/format'
+import { formatPages, isSlides } from '../../lib/format'
+import { documentFileUrl } from '../../services/api'
 import { highlightParts, matchTerms, shortName } from '../../lib/sources'
 import type { Citation } from '../../types/api'
 import { CloseIcon, FileIcon } from '../ui/Icons'
@@ -145,6 +146,34 @@ function Passage({
         </button>
       )}
       {long && expanded && <div className="pb-3" />}
+      <OpenOriginal citation={citation} />
     </li>
+  )
+}
+
+/** Opens the cited page of the original PDF (the passage is shown above), or downloads
+ * the presentation, which browsers can't display. */
+function OpenOriginal({ citation }: { citation: Citation }) {
+  const page = citation.page_numbers.length ? Math.min(...citation.page_numbers) : undefined
+  const slides = isSlides(citation.filename)
+  const className =
+    'mx-3 mb-2.5 -mt-1 inline-block text-xs font-medium text-accent hover:text-accent-hover'
+  return slides ? (
+    <a
+      href={documentFileUrl(citation.document_id)}
+      download={citation.filename}
+      className={className}
+    >
+      Download the slides
+    </a>
+  ) : (
+    <a
+      href={documentFileUrl(citation.document_id, page)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+    >
+      {page ? `Open page ${page} in the PDF` : 'Open the PDF'}
+    </a>
   )
 }

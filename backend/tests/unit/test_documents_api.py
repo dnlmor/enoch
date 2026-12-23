@@ -221,3 +221,43 @@ def test_deleting_a_document_frees_library_space(ctx):
 
     repo.delete(OWNER, big.id)
     assert upload(client, data).status_code == 202
+
+
+def test_the_original_file_opens_for_a_cited_page(ctx):
+    client, repo, storage = ctx
+    pdf = make_pdf(["Hello Enoch, this is page one."])
+    doc = upload(client, pdf, "Q3 report é.pdf").json()
+    response = client.get(f"/api/v1/documents/{doc['id']}/file")
+    assert response.status_code == 200 and response.content == pdf
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        "inline; filename*=UTF-8''Q3%20report%20%C3%A9.pdf"
+    )
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_a_presentation_is_downloaded(ctx):
+    from app.evaluation.synthetic_pptx import deck_pptx
+
+    client, _, _ = ctx
+    ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    doc = upload(client, deck_pptx(), "plan.pptx", ctype).json()
+    response = client.get(f"/api/v1/documents/{doc['id']}/file")
+    assert response.status_code == 200 and response.headers["content-type"] == ctype
+    assert response.headers["content-disposition"].startswith("attachment;")
+
+
+def test_other_owners_files_and_missing_files_are_not_found(ctx):
+    client, repo, storage = ctx
+    other = repo.create(
+        owner_id=uuid4(),
+        filename="secret.pdf",
+        storage_key=f"{uuid4()}/{uuid4()}.pdf",
+        sha256="f" * 64,
+        size_bytes=10,
+        page_count=1,
+    )
+    assert client.get(f"/api/v1/documents/{other.id}/file").status_code == 404
+    doc = upload(client, make_pdf(["Page one."])).json()
+    storage.files.clear()  # the file is gone from storage
+    assert client.get(f"/api/v1/documents/{doc['id']}/file").status_code == 404
