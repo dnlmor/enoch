@@ -37,6 +37,9 @@ _COLUMN_NAMES = (
 _COLUMNS = sql.SQL(", ").join(sql.Identifier(c) for c in _COLUMN_NAMES)
 _SELECT = sql.SQL("select {columns} from documents ").format(columns=_COLUMNS)
 
+# HNSW candidates per vector search (pgvector default 40, maximum 1000).
+VECTOR_EF_SEARCH = 400
+
 
 @dataclass(frozen=True)
 class ChunkHit:
@@ -398,6 +401,13 @@ class PostgresDocumentRepository:
         if not document_ids:  # never let an empty selection mean "everything"
             return []
         with connection(self._pool) as conn:
+            # The HNSW index is approximate and filters by owner and document after its
+            # candidate list (40 by default): with several documents some passages were
+            # missed, and a rebuilt index could rank differently (2026-12-24 runs). A
+            # personal library is small, so a wide candidate list is near-exact and cheap.
+            conn.execute(
+                sql.SQL("set local hnsw.ef_search = {}").format(sql.Literal(VECTOR_EF_SEARCH))
+            )
             rows = conn.execute(
                 """select c.id, c.document_id, d.filename, c.chunk_index, c.page_numbers, c.text,
                           c.embedding <=> %(q)s::extensions.vector as distance

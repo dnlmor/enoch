@@ -307,3 +307,21 @@ def test_chunks_at_returns_owned_ready_chunks_at_the_given_positions(repo):
     assert repo.chunks_at(owner, [(foreign.id, 0)]) == []  # another owner's document
     assert repo.chunks_at(owner, [(pending.id, 0)]) == []  # not ready
     assert repo.chunks_at(owner, []) == []
+
+
+def test_vector_search_finds_every_passage_of_the_selected_document(repo):
+    # With pgvector's default of 40 HNSW candidates, filtering by document afterwards
+    # returned fewer passages than asked for and could miss the closest ones.
+    owner, other = uuid4(), uuid4()
+    doc = new_doc(repo, owner, sha="7" * 64)
+    noise = new_doc(repo, other, sha="8" * 64)
+    mine = [Chunk(i, f"alpha topic {i}", [i + 1], 1) for i in range(60)]
+    theirs = [Chunk(i, f"alpha noise {i}", [i + 1], 1) for i in range(300)]
+    ready(repo, owner, doc.id, [PageText(i + 1, c.text) for i, c in enumerate(mine)], mine)
+    ready(repo, other, noise.id, [PageText(i + 1, c.text) for i, c in enumerate(theirs)], theirs)
+    q = EMBEDDER.embed_query("alpha topic 7")
+
+    hits = repo.search_chunks(owner, [doc.id], q, limit=50)
+
+    assert len(hits) == 50 and {h.document_id for h in hits} == {doc.id}
+    assert [h.distance for h in hits] == sorted(h.distance for h in hits)
