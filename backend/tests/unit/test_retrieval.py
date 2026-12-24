@@ -358,3 +358,16 @@ def test_the_trace_shows_each_search_rank_and_why_a_passage_was_chosen(repo):
     hybrid = search(repo, owner, [ragas.id], question, replace(settings, hybrid=True)).trace
     first = next(c for c in hybrid.candidates if c.vector_rank == 1)
     assert hybrid.hybrid and first.fused_score is not None and first.fused_score > 0
+
+
+def test_fusion_ties_are_broken_by_file_and_position_not_by_random_ids():
+    from app.db.documents import ChunkHit
+    from app.retrieval.retriever import reciprocal_rank_fusion
+
+    def hit(index):
+        return ChunkHit(uuid4(), uuid4(), "r.pdf", index, [index + 1], f"t{index}", 0.3)
+
+    a, b = hit(1), hit(2)
+    # Each found by one search at rank 1: equal scores and equal distances.
+    for _ in range(5):
+        assert [h.chunk_index for h in reciprocal_rank_fusion([[b], [a]])] == [1, 2]

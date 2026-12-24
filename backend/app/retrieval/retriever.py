@@ -399,7 +399,17 @@ def reciprocal_rank_fusion(rankings: list[list[ChunkHit]], k: int = 60) -> list[
         for rank, hit in enumerate(ranking, start=1):
             scores[hit.chunk_id] = scores.get(hit.chunk_id, 0.0) + 1.0 / (k + rank)
             first_seen.setdefault(hit.chunk_id, hit)
-    order = sorted(scores, key=lambda cid: (-scores[cid], first_seen[cid].distance))
+    # Ties broken by distance, then by file and position (never by the random chunk id),
+    # so the same documents give the same order on every run.
+    order = sorted(
+        scores,
+        key=lambda cid: (
+            -scores[cid],
+            first_seen[cid].distance,
+            first_seen[cid].filename,
+            first_seen[cid].chunk_index,
+        ),
+    )
     return [first_seen[cid] for cid in order]
 
 

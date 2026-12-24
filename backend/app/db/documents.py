@@ -416,7 +416,7 @@ class PostgresDocumentRepository:
                    where c.owner_id = %(owner)s
                      and c.document_id = any(%(docs)s)
                      and d.status = 'ready'
-                   order by distance
+                   order by distance, d.filename, c.chunk_index
                    limit %(limit)s""",
                 {
                     "q": _vector_literal(query_embedding),
@@ -438,7 +438,7 @@ class PostgresDocumentRepository:
             for r in rows
         ]
         # Iterative HNSW scans may return rows slightly out of order.
-        return sorted(hits, key=lambda h: h.distance)
+        return sorted(hits, key=lambda h: (h.distance, h.filename, h.chunk_index))
 
     def keyword_search_chunks(
         self,
@@ -484,13 +484,17 @@ class PostgresDocumentRepository:
                    total as (select count(*)::float as n from pool)
                    select p.id, p.document_id, p.filename, p.chunk_index, p.page_numbers,
                           p.text, p.embedding <=> %(q)s::extensions.vector as distance,
-                          sum(ln((total.n + 1) / (df.n + 0.5))) as score
+                          -- Rounded: the float sum depends on the order Postgres adds the
+                          -- terms in, which changes with the (random) chunk ids, so equal
+                          -- scores came out a few bits apart and their order varied
+                          -- between runs. Ties are then broken by distance and position.
+                          round(sum(ln((total.n + 1) / (df.n + 0.5)))::numeric, 9) as score
                    from pool p
                    join df on p.fts @@ df.query
                    cross join total
                    group by p.id, p.document_id, p.filename, p.chunk_index, p.page_numbers,
                             p.text, p.embedding
-                   order by score desc, distance
+                   order by score desc, distance, p.filename, p.chunk_index
                    limit %(limit)s""",
                 {
                     "owner": owner_id,
