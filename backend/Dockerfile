@@ -13,13 +13,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app/backend
 
 # CPU-only PyTorch first (the default wheel on x86 bundles CUDA, several GB).
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
 
-COPY backend/pyproject.toml ./
+COPY backend/pyproject.toml backend/constraints.txt ./
 COPY backend/app ./app
 # Install, then remove the source copy: the files keep the host's permissions (often
 # owner-only), so the unprivileged user below must import the installed package instead.
-RUN pip install . && rm -rf ./app ./build
+RUN pip install -c constraints.txt . && rm -rf ./app ./build
 
 COPY --chmod=755 supabase/migrations /app/migrations
 
