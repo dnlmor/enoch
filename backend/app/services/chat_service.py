@@ -34,6 +34,7 @@ from app.generation.prompts import (
     Source,
     build_messages,
     contradicts_itself,
+    ideas_request,
     mode_hint,
     render_source,
     repair_request,
@@ -116,6 +117,9 @@ class ChatResult:
     # problems still found in the final answer (kept and shown in the trace).
     verdict_retried: bool = False
     verdict_problems: tuple[str, ...] = ()
+    # A brainstorm question the model refused although passages were given: asked once
+    # more to build ideas from them.
+    ideas_retried: bool = False
 
 
 # Passages for a question about every item ("list all the ...") and the most for a
@@ -348,6 +352,7 @@ def _grounded_answer(
         no_direct_answer=False,
         verdict_retried=False,
         verdict_problems=(),
+        ideas_retried=False,
     ):
         support = (
             ()
@@ -358,6 +363,7 @@ def _grounded_answer(
         return ChatResult(
             verdict_retried=verdict_retried,
             verdict_problems=tuple(verdict_problems),
+            ideas_retried=ideas_retried,
             no_direct_answer=no_direct_answer,
             prompt_passages=tuple(s.hit for s in sources),
             neighbour_chunk_ids=neighbour_ids,
@@ -450,6 +456,7 @@ def _grounded_answer(
     passages = {s.source_id: s.hit.text for s in sources}
     verdict_problems: list[str] = []
     verdict_retried = False
+    ideas_retried = False
     if validated.reason not in REPAIRABLE and not validated.abstained:
         self_corrected = contradicts_itself(response.text)
         if not self_corrected and options.verdict_check:
@@ -479,6 +486,22 @@ def _grounded_answer(
         verdict_retried = True
         if verdict_problems:
             logger.warning("Verdict still looks wrong after the retry: %s", verdict_problems)
+    elif mode == "brainstorm" and validated.reason == "model_abstained":
+        # Brainstorming builds on the facts given; a refusal here usually means "the
+        # documents don't state ideas" (ic-01: three numbers, no strategies). One retry;
+        # kept only if it answers.
+        logger.info(
+            "Retrying once: a brainstorm question was refused despite %d passages", len(sources)
+        )
+        retry = [
+            *messages[:-1],
+            {**messages[-1], "content": messages[-1]["content"] + "\n\n" + ideas_request()},
+        ]
+        second = llm.chat(retry, options)
+        checked = validate_answer(second.text, sources, question=grounding, drop_unsupported=True)
+        if not checked.abstained:
+            response, validated = second, checked
+        ideas_retried = True
     elif validated.reason in REPAIRABLE or self_corrected:
         # One more try with the problem named (e.g. a sum done by hand and done wrong).
         # The same prompt plus a short note, so the context does not grow; the new
@@ -556,6 +579,7 @@ def _grounded_answer(
         no_direct_answer=validated.no_direct_answer,
         verdict_retried=verdict_retried,
         verdict_problems=verdict_problems,
+        ideas_retried=ideas_retried,
         llm_timings={
             k: v
             for k, v in (

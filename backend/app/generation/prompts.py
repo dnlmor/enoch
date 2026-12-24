@@ -322,6 +322,17 @@ def contradicts_itself(text: str) -> bool:
     return bool(_SELF_CORRECTION.search(text))
 
 
+def ideas_request() -> str:
+    """Instruction added when a brainstorm question was refused although passages were
+    given: ideas are built from the facts, so "no ready-made answer" is not a refusal."""
+    return (
+        "Important: the sources contain facts related to this question. It asks for ideas "
+        "or arguments, which the sources are not expected to state: build them yourself "
+        "from those facts and cite them. Answer the question directly; do not mention this "
+        "instruction or any earlier answer."
+    )
+
+
 def self_correction_request() -> str:
     """Instruction for one more try after an answer that corrected itself midway."""
     return (

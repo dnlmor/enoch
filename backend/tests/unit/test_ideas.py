@@ -96,3 +96,45 @@ def test_a_citation_in_a_title_is_left_to_the_facts():
         "Idea: Follow-up emails\nFrom the documents: Follow-up emails reassure [S2]."
     )
     assert parse_idea_cards(text).cards[0].title == "Offer easy returns"
+
+
+def _brainstorm(replies):
+    from uuid import uuid4
+
+    from app.retrieval.settings import RetrievalSettings
+    from app.services.chat_service import answer_question
+    from tests.fakes import FakeLLM, InMemoryDocumentRepository, KeywordEmbedder
+    from tests.unit.test_retrieval import ready_document
+
+    repo, embedder, owner = InMemoryDocumentRepository(), KeywordEmbedder(), uuid4()
+    doc = ready_document(repo, owner, ["Membership: 412 members, target 480 members."])
+    llm = FakeLLM(lambda messages: replies[min(len(llm.calls), len(replies)) - 1])
+    settings = Settings(database_url="postgresql://u:p@127.0.0.1:5432/x")
+    result = answer_question(
+        repository=repo,
+        embedder=embedder,
+        llm=llm,
+        owner_id=owner,
+        document_ids=[doc.id],
+        question="Suggest ways to reach the membership target.",
+        retrieval_settings=RetrievalSettings(top_k=1, corrective="off"),
+        options=settings.generation,
+        followup="context",
+    )
+    return result, llm
+
+
+def test_a_refused_brainstorm_is_asked_once_more_and_the_ideas_kept():
+    from app.generation.prompts import ABSTENTION_MESSAGE
+
+    ideas = "Run a member-get-member drive: the club has 412 members and aims for 480 [S1]."
+    result, llm = _brainstorm([ABSTENTION_MESSAGE, ideas])
+    assert len(llm.calls) == 2 and "build them yourself" in llm.calls[1][-1]["content"]
+    assert not result.abstained and result.ideas_retried
+
+
+def test_a_second_refusal_stays_a_refusal():
+    from app.generation.prompts import ABSTENTION_MESSAGE
+
+    result, llm = _brainstorm([ABSTENTION_MESSAGE, ABSTENTION_MESSAGE])
+    assert len(llm.calls) == 2 and result.abstained and result.ideas_retried

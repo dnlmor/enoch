@@ -158,6 +158,7 @@ class ItemResult:
     corrective: str | None = None  # a second search ran: after a "refusal" or "partial"
     corrective_kept: bool = False  # its answer replaced the first
     verdict_retried: bool = False  # the verdict check asked the model again
+    ideas_retried: bool = False  # a refused brainstorm question was asked again
     verdict_problems: list[str] = field(default_factory=list)  # still flagged at the end
     idea_cards: int | None = None  # brainstorm answers: cards parsed (0 = plain text)
 
@@ -609,6 +610,7 @@ def _run_item(
     result.corrective = chat.corrective
     result.corrective_kept = chat.corrective_kept
     result.verdict_retried = chat.verdict_retried
+    result.ideas_retried = chat.ideas_retried
     result.verdict_problems = list(chat.verdict_problems)
     if chat.mode == "brainstorm" and not chat.abstained:
         parsed = parse_idea_cards(chat.answer)
@@ -972,6 +974,8 @@ def _markdown(report: dict[str, Any], results: list[ItemResult]) -> str:
                 problems.append("brainstorm answer not written as idea cards")
             if r.verdict_retried:
                 problems.append("verdict check retried")
+            if r.ideas_retried:
+                problems.append("brainstorm refusal retried")
             for text in r.verdict_problems:
                 problems.append(f"verdict still flagged: {text[:100]}")
             if r.mode is not None and r.mode != r.expected_mode:

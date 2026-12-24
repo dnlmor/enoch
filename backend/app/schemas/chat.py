@@ -70,7 +70,8 @@ class TraceClaim(BaseModel):
 class TraceChecks(BaseModel):
     outcome: str  # answered, partial, withheld, refused, no_sources
     reason: str | None  # abstention reason when withheld or refused
-    retry: str | None  # "arithmetic", "self_correction" or "verdict": the model was asked again
+    # "arithmetic", "self_correction", "verdict" or "ideas": the model was asked again
+    retry: str | None
     # Superlatives that still look wrong after the verdict check's retry (kept, flagged).
     verdict_problems: list[str] = []
     sentences_removed: int
@@ -177,6 +178,8 @@ class ChatResponse(BaseModel):
 def _retry_kind(r: ChatResult) -> str | None:
     if r.verdict_retried:
         return "verdict"
+    if r.ideas_retried:
+        return "ideas"
     if not r.repaired:
         return None
     return "self_correction" if r.self_corrected else "arithmetic"

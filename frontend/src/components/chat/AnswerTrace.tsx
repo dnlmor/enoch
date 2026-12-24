@@ -133,6 +133,8 @@ export function AnswerTrace({
                 ' The first answer failed the number check, so the model was asked once more.'}
               {checks.retry === 'self_correction' &&
                 ' The first answer changed its result midway, so the model was asked once more.'}
+              {checks.retry === 'ideas' &&
+                ' The model first declined to brainstorm, so it was asked once more to build ideas from the passages.'}
               {checks.retry === 'verdict' &&
                 ' The first answer named a maximum or minimum that its source contradicts, so the model was asked once more.'}
               {(checks.verdict_problems ?? []).map((p) => (
