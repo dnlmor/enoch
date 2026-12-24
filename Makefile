@@ -1,5 +1,4 @@
 # Enoch — common development commands. Run from the repository root.
-# Note: the folder path contains a space, so all paths here are relative.
 
 PYTHON := /opt/homebrew/bin/python3.14
 VENV   := backend/.venv
@@ -22,7 +21,7 @@ help:
 setup:
 	test -d $(VENV) || $(PYTHON) -m venv $(VENV)
 	$(VENV)/bin/pip install -U pip
-	$(VENV)/bin/pip install -e "backend[dev]"
+	$(VENV)/bin/pip install -c backend/constraints.txt -e "backend[dev]"
 	cd frontend && npm install
 
 dev-backend:

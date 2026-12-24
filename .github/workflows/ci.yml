@@ -35,8 +35,8 @@ jobs:
         with:
           python-version: "3.14"
       # CPU-only PyTorch: the default Linux build bundles GBs of GPU libraries CI never uses.
-      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[dev]"
+      - run: pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
