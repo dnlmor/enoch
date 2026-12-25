@@ -441,3 +441,23 @@ def test_the_refusal_line_before_reasoning_that_answers_is_not_a_refusal():
     )
     result = validate_answer(raw, sources())
     assert not result.abstained and result.no_direct_answer
+
+
+def test_a_cited_sentence_saying_a_part_is_not_stated_marks_the_answer_partial():
+    # ni-18 (2026-12-24): the gap was said inline, with a citation for what was found.
+    raw = (
+        "The four Core functions are GOVERN, MAP, MEASURE and MANAGE [S1]. The documents "
+        "do not state how many organisations contributed; they only mention workshops [S2]."
+    )
+    result = validate_answer(raw, sources())
+    assert not result.abstained and result.partial
+    assert result.not_covered == "The documents do not state how many organisations contributed"
+    assert "they only mention workshops [S2]" in result.text  # the cited part stays
+
+
+def test_a_gap_in_the_reasoning_section_does_not_mark_the_answer_partial():
+    raw = (
+        "Harbour Swim won the most gold medals [S1].\n\nReasoning:\n"
+        "- The documents do not state an MVP, so medals are used [S2]."
+    )
+    assert not validate_answer(raw, sources()).partial

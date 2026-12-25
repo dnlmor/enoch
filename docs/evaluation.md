@@ -1075,3 +1075,63 @@ carried a citation. Citation precision is lower with cards (53% vs 73%) because 
 build on facts from more passages than the items' annotated evidence pages (e.g. `ic-01`
 cites the budget and risk slides); no card fact fell below the support threshold.
 Decision: **on by default**.
+
+## Repeatable results (2026-12-24)
+
+After the repository moved folders, the venv was rebuilt and half A of the benchmark
+dropped from 73/73 to 68/73. Investigation, in order:
+
+- **PDF text:** identical with pypdfium2 5.15.2 and 5.16.0 (all 48 NIST pages compared).
+- **Embeddings:** identical between runs (438 of 439 similarity scores equal).
+- **Vector index:** pgvector's HNSW index takes 40 candidates by default and filters by
+  owner and document after them. Now `hnsw.ef_search = 400` per search (near-exact for a
+  personal library); an integration test asks for 50 of 60 passages among 360. This did
+  not make runs repeat on its own: `rep-1` and `rep-2` still differed on 19 of 73 items.
+- **Keyword search and fusion (the cause):** the keyword score is a float sum whose order
+  of addition follows the chunk ids, which are random on every fresh database, so equal
+  scores came out a few bits apart; exact ties were also ordered by id. Scores are now
+  rounded and ties broken by distance, file and position, in both searches and in rank
+  fusion. `rep-3` and `rep-4` returned the same passages in the same order on all 73
+  items, at the same recall (strict@5 95%, @10 97%).
+- **Dependencies** are pinned (`backend/constraints.txt`) and used by `make setup`, the
+  Dockerfile and CI.
+
+The model's own output still varies slightly between runs on the same passages (Ollama,
+seed 42), which is why each technique above was judged on its effect, not on one run.
+
+## Version 1 release run (2026-12-24/25, qwen3.5:9b, M1 Pro, two halves)
+
+Runs `v1-release-a3` (`--only ni- rg- x- nw- lec- fu- cs-`, 73 items, 25 December) and
+`v1-release-b` (`--only br- gk- jd- md- ob- rs- sl- ic-`, 56 items, 24 December), seed 42,
+default settings (verdict check on, idea cards on, corrective search on partial answers).
+Between the two, one change: a cited sentence in the direct answer saying part of the
+question is not in the documents now marks the answer partial (`ni-18`). Replayed over
+every recorded answer of 22–24 December first, it matched no full-answer lookup and none
+of half B's answers in a mode where partial is kept, so half B was not rerun.
+
+| | Result |
+|---|---|
+| Correct outcome | **126 / 129** (A 70/73, B 56/56) |
+| Lookups, lists, definitions, follow-ups, partial and absent answers | 67/67 |
+| Reasoning (`rs-`) | 12/12 |
+| Brainstorm as idea cards (`rs-06`, `rs-07`, `ic-`) | 5/5 |
+| Judgement verdicts (`jd-01`…`jd-09`) | 8/9 (`jd-02` declines to name an MVP without a stated criterion) |
+| Verdict check | 2 retries (`jd-08`, `ob-04`), both corrected; none left flagged |
+| Traps (`jd-10`…`jd-13`) | 4/4 refused |
+| Several documents / every item (`md-`, `br-`) | 7/7 outcomes; `br-01` facts 40%, `md-03` 50% (known limits) |
+| Slides (`sl-`, `ob-`) | 17/17 |
+| Hard retrieval (`cs-`) | 3/6 (`cs-06` answered after a corrective search; `cs-01` partial: the date is the 6th passage; `cs-03` partial and `cs-04` refused: "retire" vs "decommission") |
+| Forbidden facts | 0% |
+| Strict recall of the passages given to the model | 95% (A), 97% (B) |
+| Sentence support check | 180 sentences compared, 3 below the threshold |
+| Median / p90 total time | 14.9 s / 30.1 s (both halves) |
+
+Earlier on 24 December, `v1-release-a` (before the `ni-18` change) scored 68/73: `ni-18`
+was kept as complete after a corrective search moved its gap inline, and `cs-06` was
+partial. Compared with 22 December (125/126 on 126 items): the two wrong maxima of that
+run are now corrected, the three new brainstorm items pass, `fu-08` is now refused
+outright as expected, and `cs-` is 3/6 instead of 5/6; these six items were written so
+that the answer sits outside the first five passages, and with repeatable ordering the
+near-ties that sometimes landed in their favour before most likely no longer move
+between runs (not proven item by item). "Beyond your documents": `gk-01` wrong again
+(claimed the men's 50 m freestyle is not an Olympic event); `gk-02`…`gk-04` plausible.

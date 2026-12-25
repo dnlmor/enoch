@@ -558,6 +558,8 @@ def _run_item(
             followup="context" if followup == "none" else followup,
             general_knowledge=item.general_knowledge,
             reranker=reranker,
+            # Benchmark documents are public or fictional: log what a withheld answer said.
+            log_model_output=settings.log_withheld_model_output,
         )
     except Exception as exc:  # a failed item must not stop the whole run
         result.error = f"{type(exc).__name__}: {exc}"

@@ -234,6 +234,7 @@ _GAP_VERB = (
     r"described|listed|covered|found|indicated)"
 )
 _SOURCE_WORD = r"(?:sources?|documents?|context|provided (?:text|material|information))"
+_CITATION_RUN = re.compile(r"\s*(?:\[S\d+\]\s*)+", re.IGNORECASE)
 _GAP_SENTENCE = re.compile(
     rf"\b(?:is|are|was|were)\s+not\s+{_GAP_VERB}\b[^.!?\n]*\b{_SOURCE_WORD}\b"
     rf"|\b(?:the\s+)?{_SOURCE_WORD}\s+(?:do|does|did)\s+not\s+"
@@ -272,6 +273,16 @@ def _split_partial(text: str) -> tuple[str, bool, str | None]:
         return sentence
 
     text = _SENTENCE.sub(drop_gap, text)
+    # A cited sentence in the direct answer that says part of the question is not in the
+    # documents ("The documents do not state how many organisations contributed; they
+    # mention ... [S6]") keeps its cited part and still marks the answer partial (ni-18,
+    # 2026-12-24: kept as complete after a corrective search). Replay over every
+    # recorded answer of 22-24 December: no full-answer lookup matched.
+    direct = text.split(REASONING_HEADING, 1)[0]
+    for match in _SENTENCE.finditer(direct):
+        sentence = match.group(0)
+        if _GAP_SENTENCE.search(sentence) and _cited_ids(sentence):
+            gaps.append(_CITATION_RUN.sub("", re.split(r";|\bthey only\b", sentence)[0]).strip())
     partial = partial or bool(gaps)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
